@@ -8,6 +8,7 @@ import com.bubbleanyway.network.BubbleNetwork;
 import com.bubbleanyway.kubejs.BubbleKubeJSBindings;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
@@ -21,6 +22,7 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.TagParser;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 import net.minecraft.network.chat.TextColor;
@@ -43,7 +45,8 @@ public final class BubbleOverlay {
     private static final List<QueuedBubble> PENDING = new ArrayList<>();
     private static final Map<ResourceLocation, TextureSize> TEXTURE_SIZES = new HashMap<>();
     private static final Map<GeneratedTextureKey, PreparedTexture> GENERATED_TEXTURES = new HashMap<>();
-    private static final Map<ResourceLocation, ItemStack> ICON_STACKS = new HashMap<>();
+    // Keyed by the raw icon string so icons sharing one item ID but differing by NBT stay distinct.
+    private static final Map<String, ItemStack> ICON_STACKS = new HashMap<>();
     private static long sequence;
     private static long generatedTextureSequence;
     private static long logicalNow;
@@ -768,14 +771,16 @@ public final class BubbleOverlay {
             return ResolvedIcon.EMPTY;
         }
 
-        ResourceLocation id = ResourceLocation.tryParse(spec.iconId());
+        String rawIcon = spec.iconId();
+        int nbtStart = rawIcon.indexOf('{');
+        ResourceLocation id = ResourceLocation.tryParse(
+                nbtStart >= 0 ? rawIcon.substring(0, nbtStart).trim() : rawIcon);
         if (id == null) {
             return ResolvedIcon.EMPTY;
         }
 
         if (spec.iconType() != BubbleSpec.IconType.TEXTURE) {
-            ItemStack stack = ICON_STACKS.computeIfAbsent(id,
-                    key -> BuiltInRegistries.ITEM.getOptional(key).map(ItemStack::new).orElse(ItemStack.EMPTY));
+            ItemStack stack = ICON_STACKS.computeIfAbsent(rawIcon, BubbleOverlay::parseIconStack);
             if (!stack.isEmpty()) {
                 return new ResolvedIcon(BubbleSpec.IconType.ITEM, stack, null, null);
             }
@@ -788,6 +793,31 @@ public final class BubbleOverlay {
             }
         }
         return ResolvedIcon.EMPTY;
+    }
+
+    /**
+     * Turns an icon string such as "minecraft:diamond" or "namespace:item{Snbt:1}" back into a stack.
+     * The SNBT suffix comes from the toast conversion, which keeps the tag of the stack the source
+     * mod drew, so NBT-specific models keep working here.
+     */
+    private static ItemStack parseIconStack(String rawIcon) {
+        int nbtStart = rawIcon.indexOf('{');
+        ResourceLocation id = ResourceLocation.tryParse(
+                nbtStart >= 0 ? rawIcon.substring(0, nbtStart).trim() : rawIcon);
+        if (id == null) {
+            return ItemStack.EMPTY;
+        }
+
+        ItemStack stack = BuiltInRegistries.ITEM.getOptional(id).map(ItemStack::new).orElse(ItemStack.EMPTY);
+        if (stack.isEmpty() || nbtStart < 0) {
+            return stack;
+        }
+        try {
+            stack.setTag(TagParser.parseTag(rawIcon.substring(nbtStart)));
+        } catch (CommandSyntaxException | RuntimeException ignored) {
+            // Malformed NBT keeps the plain item instead of dropping the icon entirely.
+        }
+        return stack;
     }
 
     private static float alpha(BubbleSpec spec, double age) {

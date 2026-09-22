@@ -88,7 +88,7 @@ theme definition. A theme may be partial. Missing values use the mod defaults.
 | `theme` | string | none | `namespace:path`, or a path using the `bubble_anyway` namespace. |
 | `text` | string | empty | Text to display. Supports `\n`, wrapping, and formatting codes. |
 | `message` | string | none | Compatibility alias for `text`. `text` wins when both exist. |
-| `icon` | string | empty | Item ID such as `minecraft:diamond`, or a texture path when using `TEXTURE`. |
+| `icon` | string | empty | Item ID such as `minecraft:diamond`, optionally followed by SNBT such as `namespace:gun{...}` to keep models that depend on NBT, or a texture path when using `TEXTURE`. |
 | `item` | string | empty | Compatibility alias for `icon`. |
 | `iconType` | string | `AUTO` | `AUTO`, `ITEM`, `TEXTURE`, or `NONE`. |
 | `iconSize` | integer | `16` | 8 to 64 GUI pixels. |
@@ -425,9 +425,10 @@ BubbleServer.onClick(event => {
 The optional Toast integration supports:
 
 - vanilla advancement frames: Task, Goal, and Challenge;
-- vanilla recipe-unlock Toasts;
+- vanilla recipe-unlock Toasts, using the craftable result as the icon;
 - FTB Quests completion and reward Toasts;
-- item icons and supported PNG icons from third-party Toasts.
+- item icons (with their NBT) and supported PNG icons from third-party Toasts, with animated icons using their first frame;
+- nothing at all when FTB Quests hides completion notifications for the quest, its chapter, or the quest file; reward claim Toasts still follow FTB Quests' own reward settings.
 
 The client TOML file is:
 

@@ -73,7 +73,7 @@ BubbleSpec 默认值 < 主题定义 < 当前气泡 JSON
 | theme | 字符串 | 无 | namespace:path 或简写 path | 主题 ID。存在此字段时使用主题气泡网络流程。 |
 | text | 字符串 | 无 | 普通气泡需要非空文本 | 显示文本，支持换行；`remove: true` 请求可以省略。使用主题时可以由主题提供，也可以由当前气泡覆盖。 |
 | message | 字符串 | 无 | 同 text | text 的兼容别名。text 优先。 |
-| icon | 字符串 | "" | 物品 ID，例如 minecraft:diamond | 显示在文字左侧的物品图标。 |
+| icon | 字符串 | "" | 物品 ID，可附带 SNBT，例如 minecraft:diamond 或 namespace:gun{...} | 显示在文字左侧的物品图标。附带 NBT 时使用同一物品 ID 的其他变体模型。 |
 | item | 字符串 | "" | 同 icon | icon 的兼容别名。 |
 | iconType | 字符串 | AUTO | AUTO、ITEM、TEXTURE、NONE | AUTO 先按物品 ID 查找，再按 PNG 纹理查找；ITEM 强制物品图标；TEXTURE 强制 PNG；NONE 禁用图标。 |
 | iconSize | 整数 | 16 | 8 到 64 | 图标显示尺寸，单位为 GUI 像素。超出范围会被限制。 |
@@ -477,9 +477,10 @@ assets/<namespace>/bubble_anyway/themes/<theme_path>.json
 支持 Toast 接管的版本可以将以下提示转换成 Bubble Anyway 气泡：
 
 - 原版成就：Task、Goal、Challenge 三种 frame 分别使用独立主题；
-- 原版配方解锁提示；
+- 原版配方解锁提示，图标使用解锁后可合成的物品；
 - FTB Quests 的完成提示和奖励提示；
-- FTB Quests 能提供物品图标时使用物品图标，提供纹理资源时使用 PNG 图标。
+- FTB Quests 能提供物品图标时使用物品图标（保留 NBT），提供纹理资源时使用 PNG 图标，动画图标取第一帧；
+- 任务、章节或任务文件禁用了完成提示（disable_toast）时，对应的完成提示及其原版 Toast 都不显示；奖励提示仍遵循 FTB Quests 自身的奖励通知设置。
 
 各加载器的接管入口不同，但配置含义一致：
 

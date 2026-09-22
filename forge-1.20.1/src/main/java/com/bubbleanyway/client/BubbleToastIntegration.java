@@ -15,9 +15,12 @@ import java.util.Locale;
 import java.util.Optional;
 import net.minecraft.advancements.Advancement;
 import net.minecraft.advancements.DisplayInfo;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.toasts.AdvancementToast;
 import net.minecraft.client.gui.components.toasts.RecipeToast;
 import net.minecraft.client.gui.components.toasts.Toast;
+import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
@@ -44,6 +47,15 @@ public final class BubbleToastIntegration {
         diagnostic("toast hook: {}", event.getToast().getClass().getName());
         if (!BubbleClientConfig.enabled()) {
             diagnostic("toast ignored: integration disabled");
+            return;
+        }
+
+        if (BubbleClientConfig.ftbQuestsEnabled() && isFtbToast(event.getToast())
+                && ftbNotificationsHidden(event.getToast())) {
+            event.setCanceled(true);
+            diagnostic("toast suppressed: FTB Quests notifications are hidden for the related quest object");
+            LOGGER.debug("Suppressed FTB Quests toast {} because notifications are hidden",
+                    event.getToast().getClass().getName());
             return;
         }
 
@@ -129,8 +141,32 @@ public final class BubbleToastIntegration {
         JsonObject overrides = baseOverrides("bubble_anyway:toast_recipe", "recipe_" + recipe.getId());
         addTextParts(overrides, Component.translatable("recipe.toast.title"),
                 Component.translatable("recipe.toast.description"));
-        addItemIcon(overrides, recipe.getToastSymbol());
+        addItemIcon(overrides, recipeResultIcon(recipes, recipe));
         return Optional.of(new ToastData(BubbleClientConfig.recipeTheme(), GSON.toJson(overrides)));
+    }
+
+    /**
+     * Shows the item the unlock lets the player craft instead of the crafting station. A recipe toast
+     * can batch several unlocks, so the first recipe with a real result wins; special recipes that
+     * produce no item keep the vanilla toast symbol.
+     */
+    private static ItemStack recipeResultIcon(List<?> recipes, Recipe<?> fallback) {
+        RegistryAccess registries = registryAccess();
+        for (Object element : recipes) {
+            if (element instanceof Recipe<?> candidate) {
+                ItemStack result = candidate.getResultItem(registries);
+                if (!result.isEmpty()) {
+                    return result;
+                }
+            }
+        }
+        return fallback.getToastSymbol();
+    }
+
+    /** Client registry access. Toasts only fire in-world, but stay null-safe anyway. */
+    private static RegistryAccess registryAccess() {
+        ClientPacketListener connection = Minecraft.getInstance().getConnection();
+        return connection != null ? connection.registryAccess() : RegistryAccess.EMPTY;
     }
 
     private static Optional<ToastData> convertFtb(Toast toast) {
@@ -184,13 +220,23 @@ public final class BubbleToastIntegration {
             return;
         }
         ResourceLocation itemId = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem());
-        overrides.addProperty("icon", itemId.toString());
+        String icon = itemId.toString();
+        if (stack.hasTag() && stack.getTag() != null) {
+            // Keep the SNBT tag so items that share one ID but differ by NBT (for example guns) keep
+            // the model the source toast drew. The overlay turns this back into the same ItemStack.
+            icon += stack.getTag().toString();
+        }
+        overrides.addProperty("icon", icon);
         overrides.addProperty("iconType", BubbleSpec.IconType.ITEM.name());
-        diagnostic("icon converted as item: {}", itemId);
+        diagnostic("icon converted as item: {}", icon);
     }
 
     private static void addGenericIcon(JsonObject overrides, Object icon) {
-        if (icon == null) {
+        addGenericIcon(overrides, icon, 0);
+    }
+
+    private static void addGenericIcon(JsonObject overrides, Object icon, int depth) {
+        if (icon == null || depth > 3 || overrides.has("icon")) {
             return;
         }
         if (icon instanceof ItemStack stack) {
@@ -217,6 +263,21 @@ public final class BubbleToastIntegration {
             overrides.addProperty("icon", texture.toString());
             overrides.addProperty("iconType", BubbleSpec.IconType.TEXTURE.name());
             diagnostic("icon converted as texture: {}", texture);
+            return;
+        }
+
+        // Animated quest icons (quests without a custom icon) wrap child icons; use the first usable
+        // one so these bubbles show something instead of no icon at all.
+        if (readField(icon, List.class, "list") instanceof List<?> children) {
+            for (Object child : children) {
+                if (child != icon) {
+                    addGenericIcon(overrides, child, depth + 1);
+                    if (overrides.has("icon")) {
+                        diagnostic("icon unwrapped from animated icon with {} children", children.size());
+                        return;
+                    }
+                }
+            }
         }
     }
 
@@ -292,6 +353,86 @@ public final class BubbleToastIntegration {
             current = current.getSuperclass();
         }
         return null;
+    }
+
+    /**
+     * True when FTB Quests has completion notifications disabled for the toast's quest object or any
+     * ancestor (task, quest, chapter, quest file). FTB only checks each object's own flag when it
+     * sends a completion toast, so multi-task quests and chapter-level settings otherwise leak
+     * bubbles. Reward and custom toasts carry no quest reference and are left untouched.
+     */
+    private static boolean ftbNotificationsHidden(Toast toast) {
+        Object object = readExactField(toast, "object");
+        if (object == null) {
+            return false;
+        }
+
+        Object current = object;
+        for (int depth = 0; current != null && depth < 8; depth++) {
+            if (Boolean.TRUE.equals(readExactField(current, "disableToast"))
+                    || Boolean.TRUE.equals(readExactField(current, "disableToasts"))) {
+                diagnostic("FTB Quests disable_toast is set on {} (depth {})",
+                        current.getClass().getName(), depth);
+                return true;
+            }
+            if (!shouldSendNotifications(current)) {
+                diagnostic("FTB Quests sendNotifications is disabled on {}", current.getClass().getName());
+                return true;
+            }
+            Object parent = ftbParent(current);
+            if (parent == null || parent == current) {
+                break;
+            }
+            current = parent;
+        }
+        return false;
+    }
+
+    /** Reads a declared field by exact name only; never guesses a field from its runtime value. */
+    private static Object readExactField(Object target, String name) {
+        Class<?> current = target.getClass();
+        while (current != null) {
+            try {
+                Field field = current.getDeclaredField(name);
+                field.setAccessible(true);
+                return field.get(target);
+            } catch (NoSuchFieldException missing) {
+                current = current.getSuperclass();
+            } catch (ReflectiveOperationException | RuntimeException ignored) {
+                return null;
+            }
+        }
+        return null;
+    }
+
+    /** Walks task -> quest -> chapter -> quest file using FTB Library's own accessors or fields. */
+    private static Object ftbParent(Object current) {
+        for (String name : new String[]{"getQuest", "getQuestChapter", "getChapter", "getQuestFile"}) {
+            Object parent = invoke(current, name, Object.class);
+            if (parent != null && parent != current) {
+                return parent;
+            }
+        }
+        for (String name : new String[]{"quest", "chapter", "file"}) {
+            Object parent = readExactField(current, name);
+            if (parent != null && parent != current) {
+                return parent;
+            }
+        }
+        return null;
+    }
+
+    /** FTB's per-object "send notifications" switch. Fails open so unknown layouts never hide toasts. */
+    private static boolean shouldSendNotifications(Object questObject) {
+        try {
+            Method method = questObject.getClass().getMethod("shouldSendNotifications");
+            Object result = Modifier.isStatic(method.getModifiers())
+                    ? method.invoke(null)
+                    : method.invoke(questObject);
+            return !(result instanceof Boolean flag) || flag;
+        } catch (ReflectiveOperationException | RuntimeException ignored) {
+            return true;
+        }
     }
 
     private record ToastData(String themeId, String overridesJson) {

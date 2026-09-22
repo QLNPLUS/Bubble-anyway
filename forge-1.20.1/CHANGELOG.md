@@ -1,3 +1,10 @@
+## 1.5.1
+
+- Recipe unlock bubbles now show the item the unlock lets you craft instead of the crafting station.
+- FTB Quests bubbles keep the full item data of the icon FTB Quests provides, so quest icons that share one item ID and differ only by NBT (guns, for example) render with the correct texture, and animated quest icons use their first frame instead of showing nothing.
+- FTB Quests bubbles now respect hidden notifications: when a quest, its chapter, or the quest file disables completion toasts, both the bubble and the original toast stay hidden. Reward claim toasts still follow FTB Quests' own reward settings.
+- Server-sent bubbles can carry item icons with NBT without being truncated.
+
 ## 1.5.0
 
 - Added clickable bubble controls with multiple buttons, layouts, hover/pressed states, and textured nine-slice button backgrounds.
