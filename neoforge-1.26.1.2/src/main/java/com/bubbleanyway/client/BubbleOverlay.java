@@ -6,6 +6,7 @@ import com.bubbleanyway.data.BubbleControls;
 import com.bubbleanyway.data.BubbleControlStyle;
 import com.bubbleanyway.network.BubbleNetwork;
 import com.bubbleanyway.kubejs.BubbleKubeJSBindings;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.logging.LogUtils;
 import java.io.IOException;
@@ -22,11 +23,15 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.TagParser;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 import net.minecraft.network.chat.TextColor;
 import net.minecraft.resources.Identifier;
+import net.minecraft.resources.RegistryOps;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.item.ItemStack;
@@ -42,7 +47,7 @@ public final class BubbleOverlay {
     private static final List<QueuedBubble> PENDING = new ArrayList<>();
     private static final Map<Identifier, TextureSize> TEXTURE_SIZES = new HashMap<>();
     private static final Map<GeneratedTextureKey, PreparedTexture> GENERATED_TEXTURES = new HashMap<>();
-    private static final Map<Identifier, ItemStack> ICON_STACKS = new HashMap<>();
+    private static final Map<String, ItemStack> ICON_STACKS = new HashMap<>();
     private static boolean renderCallbackLogged;
     private static long sequence;
     private static long generatedTextureSequence;
@@ -658,14 +663,16 @@ public final class BubbleOverlay {
             return ResolvedIcon.EMPTY;
         }
 
-        Identifier id = Identifier.tryParse(spec.iconId());
+        String rawIcon = spec.iconId();
+        int serializedStackIndex = rawIcon.indexOf("||");
+        String itemId = serializedStackIndex >= 0 ? rawIcon.substring(0, serializedStackIndex) : rawIcon;
+        Identifier id = Identifier.tryParse(itemId);
         if (id == null) {
             return ResolvedIcon.EMPTY;
         }
 
         if (spec.iconType() != BubbleSpec.IconType.TEXTURE) {
-            ItemStack stack = ICON_STACKS.computeIfAbsent(id,
-                    key -> BuiltInRegistries.ITEM.getOptional(key).map(ItemStack::new).orElse(ItemStack.EMPTY));
+            ItemStack stack = ICON_STACKS.computeIfAbsent(rawIcon, BubbleOverlay::parseIconStack);
             if (!stack.isEmpty()) {
                 return new ResolvedIcon(BubbleSpec.IconType.ITEM, stack, null, null);
             }
@@ -678,6 +685,28 @@ public final class BubbleOverlay {
             }
         }
         return ResolvedIcon.EMPTY;
+    }
+
+    /** Rebuilds an FTB ItemStack from its serialized item data components. */
+    private static ItemStack parseIconStack(String rawIcon) {
+        int serializedStackIndex = rawIcon.indexOf("||");
+        String itemId = serializedStackIndex >= 0 ? rawIcon.substring(0, serializedStackIndex) : rawIcon;
+        Identifier id = Identifier.tryParse(itemId);
+        if (id == null) return ItemStack.EMPTY;
+        ItemStack fallback = BuiltInRegistries.ITEM.getOptional(id).map(ItemStack::new).orElse(ItemStack.EMPTY);
+        if (fallback.isEmpty() || serializedStackIndex < 0 || Minecraft.getInstance().level == null) return fallback;
+        try {
+            RegistryAccess registryAccess = Minecraft.getInstance().level.registryAccess();
+            ItemStack decoded = ItemStack.CODEC.parse(
+                    RegistryOps.create(NbtOps.INSTANCE, registryAccess),
+                    TagParser.parseCompoundFully(rawIcon.substring(serializedStackIndex + 2)))
+                    .result()
+                    .orElse(ItemStack.EMPTY);
+            if (!decoded.isEmpty() && BuiltInRegistries.ITEM.getKey(decoded.getItem()).equals(id)) return decoded;
+        } catch (CommandSyntaxException | RuntimeException ignored) {
+            // Keep the plain item if the optional component data cannot be parsed.
+        }
+        return fallback;
     }
 
     private static float alpha(BubbleSpec spec, double age) {

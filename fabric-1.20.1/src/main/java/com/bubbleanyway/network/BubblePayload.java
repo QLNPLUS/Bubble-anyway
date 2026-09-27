@@ -21,7 +21,7 @@ public record BubblePayload(BubbleSpec spec, boolean clear) {
 
         String id = buffer.readString(128);
         String text = buffer.readString(32767);
-        String iconId = buffer.readString(128);
+        String iconId = buffer.readString(32767);
         BubbleSpec.IconType iconType = BubbleSpec.IconType.parse(buffer.readString(32));
         String textPartsJson = buffer.readString(32767);
         String controlsJson = buffer.readBoolean() ? buffer.readString(32767) : "{}";
@@ -86,7 +86,7 @@ public record BubblePayload(BubbleSpec spec, boolean clear) {
         BubbleSpec spec = payload.spec();
         buffer.writeString(spec.id(), 128);
         buffer.writeString(spec.text(), 32767);
-        buffer.writeString(spec.iconId(), 128);
+        buffer.writeString(spec.iconId(), 32767);
         buffer.writeString(spec.iconType().name(), 32);
         buffer.writeString(spec.textPartsJson(), 32767);
         buffer.writeBoolean(!spec.controls().isEmpty());

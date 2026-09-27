@@ -244,6 +244,23 @@ public final class BubbleToastIntegration {
             return;
         }
 
+        // FTB AnimatedIcon.getIngredient() returns the time-varying current frame. Inspect its
+        // children first so the bubble consistently uses the first usable frame instead.
+        List<?> children = invoke(icon, "getList", List.class);
+        if (children == null && readExactField(icon, "list") instanceof List<?> list) children = list;
+        if (children != null) {
+            for (Object child : children) {
+                if (child != icon) {
+                    addGenericIcon(overrides, child, depth + 1);
+                }
+                if (overrides.has("icon")) {
+                    diagnostic("icon unwrapped from animated icon with {} children", children.size());
+                    return;
+                }
+            }
+            return;
+        }
+
         ItemStack stack = invoke(icon, "getStack", ItemStack.class);
         if (stack == null) {
             stack = invoke(icon, "getIngredient", ItemStack.class);
@@ -254,6 +271,9 @@ public final class BubbleToastIntegration {
         }
 
         ResourceLocation texture = invoke(icon, "getResourceLocation", ResourceLocation.class);
+        if (texture == null) {
+            texture = invoke(icon, "getResourceId", ResourceLocation.class);
+        }
         if (texture == null) {
             texture = readField(icon, ResourceLocation.class, "texture");
         }
@@ -266,19 +286,6 @@ public final class BubbleToastIntegration {
             return;
         }
 
-        // Animated quest icons (quests without a custom icon) wrap child icons; use the first usable
-        // one so these bubbles show something instead of no icon at all.
-        if (readField(icon, List.class, "list") instanceof List<?> children) {
-            for (Object child : children) {
-                if (child != icon) {
-                    addGenericIcon(overrides, child, depth + 1);
-                    if (overrides.has("icon")) {
-                        diagnostic("icon unwrapped from animated icon with {} children", children.size());
-                        return;
-                    }
-                }
-            }
-        }
     }
 
     private static void diagnostic(String message, Object... arguments) {

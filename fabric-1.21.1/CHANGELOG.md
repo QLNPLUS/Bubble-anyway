@@ -1,3 +1,10 @@
+## 1.6.0
+
+- Recipe unlock bubbles now use the unlocked item's icon instead of the crafting station.
+- FTB Quests bubbles preserve item components used by quest icons and choose the first usable frame from animated icons.
+- Hidden completion notifications suppress both the bubble and the original toast, including when the setting is inherited from a quest's parent.
+- Server-sent item icons can carry full item data without being truncated.
+
 ## 1.5.0
 
 - Added clickable bubble controls with multiple buttons, layouts, hover/pressed states, and textured nine-slice button backgrounds.

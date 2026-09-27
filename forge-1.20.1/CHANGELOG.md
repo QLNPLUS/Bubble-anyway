@@ -1,4 +1,4 @@
-## 1.5.1
+## 1.6.0
 
 - Recipe unlock bubbles now show the item the unlock lets you craft instead of the crafting station.
 - FTB Quests bubbles keep the full item data of the icon FTB Quests provides, so quest icons that share one item ID and differ only by NBT (guns, for example) render with the correct texture, and animated quest icons use their first frame instead of showing nothing.

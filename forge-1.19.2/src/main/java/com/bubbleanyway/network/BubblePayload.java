@@ -32,7 +32,7 @@ public final class BubblePayload {
         BubbleSpec spec = payload.spec;
         buffer.writeUtf(spec.id(), 128);
         buffer.writeUtf(spec.text(), 32767);
-        buffer.writeUtf(spec.iconId(), 128);
+        buffer.writeUtf(spec.iconId(), 32767);
         buffer.writeUtf(spec.iconType().name(), 32);
         buffer.writeUtf(spec.textPartsJson(), 32767);
         buffer.writeBoolean(!spec.controls().isEmpty());
@@ -89,7 +89,7 @@ public final class BubblePayload {
 
         String id = buffer.readUtf(128);
         String text = buffer.readUtf(32767);
-        String iconId = buffer.readUtf(128);
+        String iconId = buffer.readUtf(32767);
         BubbleSpec.IconType iconType = BubbleSpec.IconType.parse(buffer.readUtf(32));
         String textPartsJson = buffer.readUtf(32767);
         String controlsJson = buffer.readBoolean() ? buffer.readUtf(32767) : "{}";

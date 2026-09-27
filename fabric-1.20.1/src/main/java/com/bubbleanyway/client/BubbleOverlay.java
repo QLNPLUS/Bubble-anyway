@@ -6,6 +6,7 @@ import com.bubbleanyway.data.BubbleControls;
 import com.bubbleanyway.data.BubbleControlStyle;
 import com.bubbleanyway.network.BubbleNetwork;
 import com.bubbleanyway.kubejs.BubbleKubeJSBindings;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.blaze3d.systems.RenderSystem;
 import java.io.IOException;
 import java.io.InputStream;
@@ -21,6 +22,7 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.sound.PositionedSoundInstance;
 import net.minecraft.client.texture.NativeImage;
 import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.StringNbtReader;
 import net.minecraft.registry.Registries;
 import net.minecraft.resource.Resource;
 import net.minecraft.text.OrderedText;
@@ -41,7 +43,7 @@ public final class BubbleOverlay {
     private static final List<ActiveBubble> ACTIVE = new ArrayList<>();
     private static final List<QueuedBubble> PENDING = new ArrayList<>();
     private static final Map<Identifier, TextureSize> TEXTURE_SIZES = new HashMap<>();
-    private static final Map<Identifier, ItemStack> ICON_STACKS = new HashMap<>();
+    private static final Map<String, ItemStack> ICON_STACKS = new HashMap<>();
     private static long sequence;
     private static long logicalNow;
     private static long wallClockNow;
@@ -603,13 +605,14 @@ public final class BubbleOverlay {
         if (spec.iconId().isBlank() || spec.iconType() == BubbleSpec.IconType.NONE) {
             return ResolvedIcon.EMPTY;
         }
-        Identifier id = parseResource(spec.iconId());
+        String rawIcon = spec.iconId();
+        int nbtStart = rawIcon.indexOf('{');
+        Identifier id = parseResource(nbtStart >= 0 ? rawIcon.substring(0, nbtStart).trim() : rawIcon);
         if (id == null) {
             return ResolvedIcon.EMPTY;
         }
         if (spec.iconType() != BubbleSpec.IconType.TEXTURE) {
-            ItemStack stack = ICON_STACKS.computeIfAbsent(id,
-                    key -> Registries.ITEM.getOrEmpty(key).map(ItemStack::new).orElse(ItemStack.EMPTY));
+            ItemStack stack = ICON_STACKS.computeIfAbsent(rawIcon, BubbleOverlay::parseIconStack);
             if (!stack.isEmpty()) {
                 return new ResolvedIcon(BubbleSpec.IconType.ITEM, stack, null, null);
             }
@@ -621,6 +624,21 @@ public final class BubbleOverlay {
             }
         }
         return ResolvedIcon.EMPTY;
+    }
+
+    /** Rebuilds an NBT-bearing FTB icon while keeping malformed suffixes on the plain item. */
+    private static ItemStack parseIconStack(String rawIcon) {
+        int nbtStart = rawIcon.indexOf('{');
+        Identifier id = parseResource(nbtStart >= 0 ? rawIcon.substring(0, nbtStart).trim() : rawIcon);
+        if (id == null) return ItemStack.EMPTY;
+        ItemStack stack = Registries.ITEM.getOrEmpty(id).map(ItemStack::new).orElse(ItemStack.EMPTY);
+        if (stack.isEmpty() || nbtStart < 0) return stack;
+        try {
+            stack.setNbt(StringNbtReader.parse(rawIcon.substring(nbtStart)));
+        } catch (CommandSyntaxException | RuntimeException ignored) {
+            // Keep the plain item if the optional icon data cannot be parsed.
+        }
+        return stack;
     }
 
     private static Identifier parseResource(String value) {

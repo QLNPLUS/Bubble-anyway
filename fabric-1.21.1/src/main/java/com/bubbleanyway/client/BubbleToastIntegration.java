@@ -17,6 +17,7 @@ import java.util.Locale;
 import java.util.Optional;
 import net.minecraft.advancement.AdvancementDisplay;
 import net.minecraft.advancement.AdvancementEntry;
+import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.toast.AdvancementToast;
 import net.minecraft.client.toast.RecipeToast;
 import net.minecraft.client.toast.Toast;
@@ -47,6 +48,12 @@ public final class BubbleToastIntegration {
         if (!BubbleClientConfig.enabled()) {
             diagnostic("toast ignored: integration disabled");
             return false;
+        }
+        if (BubbleClientConfig.ftbQuestsEnabled() && isFtbToast(toast) && ftbNotificationsHidden(toast)) {
+            diagnostic("toast suppressed: FTB Quests notifications are hidden for the related quest object");
+            LOGGER.debug("Suppressed Fabric FTB Quests toast {} because notifications are hidden",
+                    toast.getClass().getName());
+            return true;
         }
         try {
             LOGGER.debug("Bubble Anyway received Fabric toast {}", toast.getClass().getName());
@@ -118,7 +125,9 @@ public final class BubbleToastIntegration {
         JsonObject overrides = baseOverrides("toast_recipe", "recipe_" + recipe.id().toString().replace(':', '_'));
         addTextParts(overrides, Text.translatable("recipe.toast.title"),
                 Text.translatable("recipe.toast.description"));
-        addGenericIcon(overrides, recipe.value().createIcon());
+        var world = MinecraftClient.getInstance().world;
+        ItemStack result = world == null ? ItemStack.EMPTY : recipe.value().getResult(world.getRegistryManager());
+        addGenericIcon(overrides, result.isEmpty() ? recipe.value().createIcon() : result);
         return Optional.of(new ToastData(BubbleClientConfig.recipeTheme(), GSON.toJson(overrides), overrides.has("icon")));
     }
 
@@ -167,23 +176,57 @@ public final class BubbleToastIntegration {
     }
 
     private static void addGenericIcon(JsonObject overrides, Object icon) {
+        addGenericIcon(overrides, icon, 0);
+    }
+
+    private static void addGenericIcon(JsonObject overrides, Object icon, int depth) {
+        if (icon == null || depth > 3 || overrides.has("icon")) return;
         if (icon instanceof ItemStack stack && !stack.isEmpty()) {
-            overrides.addProperty("icon", Registries.ITEM.getId(stack.getItem()).toString());
-            overrides.addProperty("iconType", BubbleSpec.IconType.ITEM.name());
-            diagnostic("icon converted as item: {}", Registries.ITEM.getId(stack.getItem()));
+            addItemIcon(overrides, stack);
             return;
         }
-        Object stack = invokeAny(icon, "getStack", "getIngredient");
-        if (stack instanceof ItemStack item && !item.isEmpty()) {
-            addGenericIcon(overrides, item);
+
+        Object childrenValue = invokeAny(icon, "getList");
+        if (!(childrenValue instanceof List<?>)) childrenValue = readExactField(icon, "list");
+        if (childrenValue instanceof List<?> children) {
+            for (Object child : children) {
+                if (child != icon) addGenericIcon(overrides, child, depth + 1);
+                if (overrides.has("icon")) {
+                    diagnostic("icon unwrapped from animated icon with {} children", children.size());
+                    return;
+                }
+            }
             return;
         }
-        Object texture = invokeAny(icon, "getResourceLocation", "texture");
+
+        Object ingredient = invokeAny(icon, "getIngredient");
+        if (!(ingredient instanceof ItemStack)) {
+            Object template = invokeAny(icon, "getStack");
+            ingredient = invokeAny(template, "create");
+            if (!(ingredient instanceof ItemStack)) ingredient = template;
+        }
+        if (ingredient instanceof ItemStack stack && !stack.isEmpty()) {
+            addItemIcon(overrides, stack);
+            return;
+        }
+
+        Object texture = invokeAny(icon, "getResourceId", "getResourceLocation");
+        if (!(texture instanceof Identifier)) texture = namedField(icon, "texture");
         if (texture instanceof Identifier id) {
             overrides.addProperty("icon", id.toString());
             overrides.addProperty("iconType", BubbleSpec.IconType.TEXTURE.name());
             diagnostic("icon converted as texture: {}", id);
         }
+    }
+
+    private static void addItemIcon(JsonObject overrides, ItemStack stack) {
+        String itemId = Registries.ITEM.getId(stack.getItem()).toString();
+        String icon = itemId;
+        var world = MinecraftClient.getInstance().world;
+        if (world != null) icon += "||" + stack.encode(world.getRegistryManager()).toString();
+        overrides.addProperty("icon", icon);
+        overrides.addProperty("iconType", BubbleSpec.IconType.ITEM.name());
+        diagnostic("icon converted as item: {}", icon);
     }
 
     private static void diagnostic(String message, Object... arguments) {
@@ -196,6 +239,51 @@ public final class BubbleToastIntegration {
         String name = toast.getClass().getName();
         return name.startsWith("dev.ftb.mods.ftbquests.client.gui.")
                 && hasMethod(toast, "getTitle") && hasMethod(toast, "getSubtitle") && hasMethod(toast, "getIcon");
+    }
+
+    /** FTB completion ToastQuestObject stores the affected QuestObject in its private object field. */
+    private static boolean ftbNotificationsHidden(Toast toast) {
+        Object current = readExactField(toast, "object");
+        for (int depth = 0; current != null && depth < 8; depth++) {
+            if (Boolean.TRUE.equals(readExactField(current, "disableToast"))
+                    || Boolean.TRUE.equals(readExactField(current, "disableToasts"))) return true;
+            Object shouldSend = invokeAny(current, "shouldSendNotifications");
+            if (shouldSend instanceof Boolean enabled && !enabled) return true;
+            Object parent = ftbParent(current);
+            if (parent == null || parent == current) break;
+            current = parent;
+        }
+        return false;
+    }
+
+    private static Object ftbParent(Object current) {
+        Object parent;
+        for (String name : new String[]{"getQuest", "getQuestChapter", "getChapter", "getQuestFile"}) {
+            parent = invokeAny(current, name);
+            if (parent != null && parent != current) return parent;
+        }
+        for (String name : new String[]{"quest", "chapter", "file"}) {
+            parent = readExactField(current, name);
+            if (parent != null && parent != current) return parent;
+        }
+        return null;
+    }
+
+    private static Object readExactField(Object target, String name) {
+        if (target == null) return null;
+        Class<?> type = target.getClass();
+        while (type != null) {
+            try {
+                Field field = type.getDeclaredField(name);
+                field.setAccessible(true);
+                return field.get(target);
+            } catch (NoSuchFieldException missing) {
+                type = type.getSuperclass();
+            } catch (ReflectiveOperationException | RuntimeException ignored) {
+                return null;
+            }
+        }
+        return null;
     }
 
     private static String textValue(Object value) {
