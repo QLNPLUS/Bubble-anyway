@@ -636,11 +636,13 @@ public final class BubbleOverlay {
                 stack, minecraft.level, minecraft.player, 0);
         boolean flatItem = !model.usesBlockLight();
         PoseStack modelView = RenderSystem.getModelViewStack();
-        float iconScale = spec.scale() * layout.iconSize / 16.0F;
+        // ItemRenderer.render accepts a unit-sized model; vanilla GUI rendering
+        // applies a factor of 16. Set the configured size directly.
+        float iconScale = spec.scale() * layout.iconSize;
         modelView.pushPose();
         modelView.translate(
-                screenX + spec.scale() * (spec.padding() + spec.iconOffsetX() + 8.0F),
-                screenY + spec.scale() * (iconY + spec.iconOffsetY() + 8.0F),
+                screenX + spec.scale() * (spec.padding() + spec.iconOffsetX() + layout.iconSize / 2.0F),
+                screenY + spec.scale() * (iconY + spec.iconOffsetY() + layout.iconSize / 2.0F),
                 bubbleZ);
         modelView.scale(iconScale, -iconScale, iconScale);
         RenderSystem.applyModelViewMatrix();
