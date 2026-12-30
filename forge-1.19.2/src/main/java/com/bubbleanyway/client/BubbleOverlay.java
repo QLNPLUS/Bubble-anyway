@@ -42,8 +42,10 @@ import net.minecraftforge.common.MinecraftForge;
 public final class BubbleOverlay {
     private static final int SCREEN_MARGIN = 6;
     private static final float MIN_RENDER_ALPHA = 0.02F;
-    private static final float BELOW_PAUSE_Z = -1000.0F;
-    private static final float ABOVE_PAUSE_Z = 1000.0F;
+    // 1.19.2 GUI projection is bounded at +/-1000 around the model view.
+    // Leave headroom for font's second (foreground) pass and 3D item depth.
+    private static final float BELOW_PAUSE_Z = -200.0F;
+    private static final float ABOVE_PAUSE_Z = 400.0F;
     // Item icons are explicitly rendered back into their bubble layer below.
     private static final float BUBBLE_LAYER_STEP = 1.0F;
     private static final long NOT_CLOSING = Long.MIN_VALUE;

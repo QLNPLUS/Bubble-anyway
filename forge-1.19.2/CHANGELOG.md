@@ -1,5 +1,7 @@
 ## 1.7.0
 
+- Keep 1.19.2 HUD bubble geometry within the GUI projection so foreground glyphs and item icons are not clipped at the near plane.
+
 - Notification action rows fill their available inner width with equal peers and consistent gaps; narrow rows wrap and long labels are shortened within their actual hit boxes.
 - Cache prepared notification text, icons, placement and priority admission until the content, viewport, font or resource packs change. Preserve packet format, click routing and animations.
 - Retain the native notification appearance; this loader/version has no compatible Sightplane UI Library in the supported matrix.
