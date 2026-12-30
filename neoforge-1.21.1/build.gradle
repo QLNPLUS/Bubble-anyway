@@ -182,3 +182,6 @@ idea {
         downloadJavadoc = true
     }
 }
+
+// The same canonical Bubble model, controls and text flow feed every loader.
+apply from: file('../multiversion/sources.gradle')

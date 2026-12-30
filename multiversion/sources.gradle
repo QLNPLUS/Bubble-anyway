@@ -1,0 +1,25 @@
+// Ordinary IDE/loader builds read the canonical common Java directly (no new runtime
+// dependency and no generator JDK in release CI). The verification lane substitutes
+// the actual Stonecutter output for this exact node, including its Fabric adapter.
+def prepared = providers.gradleProperty('bubbleStonecutterNode').orNull
+def node = project.projectDir.name
+def sharedRoot = file('../multiversion/src/main/java')
+def accessor = 'com/bubbleanyway/client/mixin/AdvancementToastAccessor.java'
+def localJava = objects.sourceDirectorySet('bubbleLocalJava', 'Loader and mapped Minecraft adapters')
+localJava.srcDir(file('src/main/java'))
+def commonJava = objects.sourceDirectorySet('bubbleSharedJava', 'Canonical shared Bubble sources')
+if (prepared != null) {
+    if (prepared != node) throw new GradleException("Wrong Stonecutter node: ${prepared}; expected ${node}")
+    def generated = file("../multiversion/versions/${node}/build/bubble-export")
+    if (!new File(generated, 'com/bubbleanyway/client/BubbleTextFlow.java').isFile()) {
+        throw new GradleException("Generate ${node} with multiversion/build.py before compiling its export")
+    }
+    commonJava.srcDir(generated)
+    if (node.startsWith('fabric-')) localJava.exclude(accessor)
+} else {
+    commonJava.srcDir(sharedRoot)
+    commonJava.exclude(accessor)
+}
+sourceSets.main.java.setSrcDirs([])
+sourceSets.main.java.source(localJava)
+sourceSets.main.java.source(commonJava)

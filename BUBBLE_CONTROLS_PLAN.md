@@ -56,7 +56,7 @@ event.control
 
 主要参考实现是：
 
-- `forge-1.20.1/src/main/java/com/bubbleanyway/data/BubbleSpec.java`
+- `multiversion/src/main/java/com/bubbleanyway/data/BubbleSpec.java`
 - `forge-1.20.1/src/main/java/com/bubbleanyway/client/BubbleOverlay.java`
 - `forge-1.20.1/src/main/java/com/bubbleanyway/data/BubbleThemeManager.java`
 - `forge-1.20.1/src/main/java/com/bubbleanyway/client/BubbleThemeClientCache.java`

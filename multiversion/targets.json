@@ -1,0 +1,87 @@
+{
+  "schema": 1,
+  "modId": "bubble_anyway",
+  "status": "declared-build-targets",
+  "nodes": {
+    "fabric-1.20.1": {
+      "minecraft": "1.20.1",
+      "loader": "fabric",
+      "modVersion": "1.8.0",
+      "buildLoaderVersion": "0.15.11",
+      "jdk": 17,
+      "gradle": "8.8",
+      "mappings": "1.20.1+build.10",
+      "capabilities": {
+        "businessNotices": true,
+        "sightplaneConfigEditor": false
+      },
+      "fabricApi": "0.92.2+1.20.1"
+    },
+    "fabric-1.21.1": {
+      "minecraft": "1.21.1",
+      "loader": "fabric",
+      "modVersion": "1.8.0",
+      "buildLoaderVersion": "0.16.5",
+      "jdk": 21,
+      "gradle": "8.8",
+      "mappings": "1.21.1+build.3",
+      "capabilities": {
+        "businessNotices": true,
+        "sightplaneConfigEditor": false
+      },
+      "fabricApi": "0.116.17+1.21.1"
+    },
+    "forge-1.19.2": {
+      "minecraft": "1.19.2",
+      "loader": "forge",
+      "modVersion": "1.8.0",
+      "buildLoaderVersion": "43.4.0",
+      "jdk": 17,
+      "gradle": "8.8",
+      "mappings": "official",
+      "capabilities": {
+        "businessNotices": true,
+        "sightplaneConfigEditor": false
+      }
+    },
+    "forge-1.20.1": {
+      "minecraft": "1.20.1",
+      "loader": "forge",
+      "modVersion": "1.8.0",
+      "buildLoaderVersion": "47.2.19",
+      "jdk": 17,
+      "gradle": "8.8",
+      "mappings": "official",
+      "capabilities": {
+        "businessNotices": true,
+        "sightplaneConfigEditor": true
+      }
+    },
+    "neoforge-1.21.1": {
+      "minecraft": "1.21.1",
+      "loader": "neoforge",
+      "modVersion": "1.8.0",
+      "buildLoaderVersion": "21.1.248",
+      "jdk": 21,
+      "gradle": "9.2.1",
+      "mappings": "2024.11.17",
+      "capabilities": {
+        "businessNotices": true,
+        "sightplaneConfigEditor": true
+      }
+    },
+    "neoforge-1.26.1.2": {
+      "minecraft": "26.1.2",
+      "loader": "neoforge",
+      "modVersion": "1.8.0",
+      "buildLoaderVersion": "26.1.2.84",
+      "jdk": 25,
+      "gradle": "9.2.1",
+      "mappings": "official",
+      "capabilities": {
+        "businessNotices": true,
+        "sightplaneConfigEditor": false
+      }
+    }
+  }
+}

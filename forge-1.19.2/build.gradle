@@ -212,3 +212,6 @@ publishing {
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8' // Use the UTF-8 charset for Java compilation
 }
+
+// The same canonical Bubble model, controls and text flow feed every loader.
+apply from: file('../multiversion/sources.gradle')

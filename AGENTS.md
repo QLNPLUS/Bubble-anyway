@@ -2,7 +2,7 @@
 
 ## Repository layout
 
-Every loader/Minecraft version lives in its own folder on the single `main` branch
+Every loader/Minecraft adapter lives in its own folder on the single `main` branch
 (`D:\projects\Bubble-anyway`). There are no per-version branches or worktrees, so "version branch"
 below means one of these folders:
 
@@ -34,10 +34,10 @@ there first.
 
 ## Propagation between versions
 
-A fix is applied to the primary folder only until the user confirms it works there. After that
-confirmation, port the same change to the other version folders as an identical edit: keep shared
-classes, JSON keys, network payload layout, and documentation in sync, and adapt only
-loader-specific APIs. Never rewrite a change per version, and never bump the version of a folder
+Changes to the shared bubble model, text wrapping and control layout belong exclusively in
+`multiversion/src/main/java`; every target consumes that canonical source. Validate the primary
+Forge target first, then the rest of the matrix. For loader-specific APIs, port only corresponding
+adapter changes and keep JSON keys, network payloads and docs aligned. See `multiversion/README.md`. Never rewrite a change per version, and never bump the version of a folder
 that is not part of the release being prepared.
 
 ## Release tags

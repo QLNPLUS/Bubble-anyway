@@ -1,8 +1,9 @@
 # Bubble Anyway
 
 Universal high-priority information bubbles for Minecraft commands, server
-events, and KubeJS. The project contains loader-specific source trees for the
-supported Minecraft versions.
+events, and KubeJS. The six loader projects share one bubble model, text layout and control style.
+See [multiversion development](multiversion/README.md) for source ownership,
+the optional Stonecutter generator and per-target verification.
 
 ## Included Versions
 
@@ -17,9 +18,9 @@ Each version includes the built-in nine-slice backgrounds and default theme
 configuration. Themes are copied to the instance config directory on first
 startup and existing user files are preserved.
 
-## Version 1.7.0
+## Development version 1.8.0
 
-All six loader targets build as version 1.7.0. Their actual supported game
+All six loader targets build as version 1.8.0. Their actual supported game
 versions, Java requirements and optional appearance integration are:
 
 | Minecraft | Loader | Java | Optional Sightplane appearance |
@@ -46,10 +47,10 @@ appearance in a draft; Apply saves, Cancel discards. The command
 unsupported loader versions require no Sightplane component.
 
 To independently check row bounds and equal allocation, compile
-tools/RowsCheck.java together with the selected version's
-src/main/java/com/bubbleanyway/client/BubbleControlRows.java using javac -d
+tools/RowsCheck.java together with the shared file
+multiversion/src/main/java/com/bubbleanyway/client/BubbleControlRows.java using javac -d
 with a temporary output folder; invoke com.bubbleanyway.client.RowsCheck.
-All six implementations are identical. No generated or test artifacts belong
+All six wrappers consume this one implementation. No generated or test artifacts belong
 in the product JAR.
 
 ## Build
