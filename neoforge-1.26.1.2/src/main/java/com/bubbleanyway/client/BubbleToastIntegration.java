@@ -133,16 +133,47 @@ public final class BubbleToastIntegration {
         return Optional.of(new ToastData(BubbleClientConfig.advancementTheme(frame), GSON.toJson(overrides)));
     }
 
+    /**
+     * 26.1 queues RecipeToast before the first recipe entry is inserted, so
+     * ToastAddEvent alone cannot obtain the unlocked stack. Intercept the
+     * typed recipe display before queuing. Only consume vanilla on success
+     * (or the user's explicit IGNORE fallback).
+     */
+    public static boolean handleRecipeDisplay(
+            net.minecraft.client.gui.components.toasts.ToastManager manager,
+            net.minecraft.world.item.crafting.display.RecipeDisplay recipe) {
+        if (!BubbleClientConfig.enabled() || !BubbleClientConfig.recipeEnabled()
+                || manager.getMinecraft().level == null) return false;
+        try {
+            ItemStack icon = recipe.result().resolveForFirstStack(
+                    net.minecraft.world.item.crafting.display.SlotDisplayContext
+                            .fromLevel(manager.getMinecraft().level));
+            JsonObject overrides = baseOverrides("bubble_anyway:toast_recipe",
+                    "recipe_" + Integer.toHexString(System.identityHashCode(recipe)));
+            addTextParts(overrides, Component.translatable("recipe.toast.title"),
+                    Component.translatable("recipe.toast.description"));
+            addItemIcon(overrides, icon);
+            BubbleThemeClientCache.refreshLocalThemes();
+            boolean accepted = BubbleThemeClientCache.enqueue(BubbleClientConfig.recipeTheme(), GSON.toJson(overrides));
+            diagnostic("recipe display converted, accepted={}, hasIcon={}", accepted, overrides.has("icon"));
+            return accepted || "IGNORE".equalsIgnoreCase(BubbleClientConfig.fallback());
+        } catch (RuntimeException exception) {
+            LOGGER.warn("Could not convert the unlocked recipe display; preserving native toast", exception);
+            return "IGNORE".equalsIgnoreCase(BubbleClientConfig.fallback());
+        }
+    }
+
     private static Optional<ToastData> convertRecipe(RecipeToast toast) {
         List<?> recipes = readField(toast, List.class, "recipeItems", "recipes", "g");
-        if (recipes == null || recipes.isEmpty()) {
+        if (recipes != null && recipes.isEmpty()) return Optional.empty();
+        if (recipes == null) {
             LOGGER.warn("Could not read recipe data from {}. The runtime may use a mapped field name that is not known to Bubble Anyway.",
                     toast.getClass().getName());
             return Optional.empty();
         }
 
         Object entry = recipes.get(0);
-        ItemStack icon = readField(entry, ItemStack.class, "result", "item", "stack", "a", "b");
+        ItemStack icon = readField(entry, ItemStack.class, "unlockedItem", "result", "item", "stack", "b", "a");
         if (icon == null) {
             icon = invoke(entry, "result", ItemStack.class);
         }

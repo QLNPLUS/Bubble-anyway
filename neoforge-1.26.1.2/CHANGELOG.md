@@ -1,5 +1,7 @@
 ## 1.7.0
 
+- Convert real unlocked recipe displays before the 26.1 toast queues its still-empty object; preserve native fallback and use the unlocked result icon.
+
 - Notification action rows fill their available inner width with equal peers and consistent gaps; narrow rows wrap and long labels are shortened within their actual hit boxes.
 - Cache prepared notification text, icons, placement and priority admission until the content, viewport, font or resource packs change. Preserve packet format, click routing and animations.
 - Retain the native notification appearance; this loader/version has no compatible Sightplane UI Library in the supported matrix.
