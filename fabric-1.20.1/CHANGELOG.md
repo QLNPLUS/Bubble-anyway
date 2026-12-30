@@ -1,5 +1,7 @@
 ## 1.7.0
 
+- Keep notification icons in the message body above all action rows, including wrapped rows.
+
 - Use supported Fabric Screen API mouse/render lifecycle hooks; remove the old invalid interface mixin that crashed the client before loading.
 - Notification action rows fill their available inner width with equal peers and consistent gaps; narrow rows wrap and long labels are shortened within their actual hit boxes.
 - Cache prepared notification text, icons, placement and priority admission until the content, viewport, font or resource packs change. Preserve packet format, click routing and animations.

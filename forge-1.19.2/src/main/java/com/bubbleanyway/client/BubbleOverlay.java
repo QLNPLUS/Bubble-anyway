@@ -472,7 +472,7 @@ public final class BubbleOverlay {
 
         if (!icon.isEmpty()) {
             int iconY = spec.padding() + Math.max(0,
-                    (layout.height - spec.padding() * 2 - layout.iconSize) / 2);
+                    (layout.bodyHeight - layout.iconSize) / 2);
             RenderSystem.enableBlend();
             RenderSystem.defaultBlendFunc();
             RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, alpha);

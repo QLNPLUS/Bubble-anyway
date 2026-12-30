@@ -1,5 +1,7 @@
 ## 1.7.0
 
+- Keep notification icons in the message body above all action rows, including wrapped rows.
+
 - Convert real unlocked recipe displays before the 26.1 toast queues its still-empty object; preserve native fallback and use the unlocked result icon.
 
 - Notification action rows fill their available inner width with equal peers and consistent gaps; narrow rows wrap and long labels are shortened within their actual hit boxes.

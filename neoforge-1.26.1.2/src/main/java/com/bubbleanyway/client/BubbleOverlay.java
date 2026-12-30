@@ -452,7 +452,7 @@ public final class BubbleOverlay {
 
         if (!icon.isEmpty()) {
             int iconY = spec.padding() + Math.max(0,
-                    (layout.height - spec.padding() * 2 - layout.iconSize) / 2);
+                    (layout.bodyHeight - layout.iconSize) / 2);
             graphics.pose().pushMatrix();
             graphics.pose().translate(spec.padding() + spec.iconOffsetX(),
                     iconY + spec.iconOffsetY());
