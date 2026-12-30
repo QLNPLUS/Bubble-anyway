@@ -1,5 +1,17 @@
 {
   "mod.bubble_anyway.name": "Bubble Anyway",
   "bubble_anyway.skin.auto": "Bubble skin: use Sightplane UI when available.",
-  "bubble_anyway.skin.original": "Bubble skin: original."
+  "bubble_anyway.skin.original": "Bubble skin: original.",
+  "configui.owner.bubble_anyway": "Bubble Anyway",
+  "configui.field.bubble_anyway.enabled": "Sightplane notification skin",
+  "configui.desc.bubble_anyway.enabled": "Use the shared Sightplane appearance for standard notifications; custom themes retain their art.",
+  "configui.field.bubble_anyway.blurEnabled": "Gaussian background blur",
+  "configui.desc.bubble_anyway.blurEnabled": "Filter only the scene behind notification panels.",
+  "configui.field.bubble_anyway.blurStrength": "Blur strength",
+  "configui.desc.bubble_anyway.blurStrength": "Control the shared Gaussian filter strength (0 disables filtering).",
+  "configui.field.bubble_anyway.opacity": "Panel tint opacity",
+  "configui.desc.bubble_anyway.opacity": "Opacity of the tint over the blurred scene. 0 is clear glass; 1 is solid.",
+  "configui.field.bubble_anyway.tintColor": "Panel tint color",
+  "configui.desc.bubble_anyway.tintColor": "RGB color of the shared notification glass tint.",
+  "bubble_anyway.skin.save_failed": "Bubble appearance could not be saved. No draft changes applied."
 }

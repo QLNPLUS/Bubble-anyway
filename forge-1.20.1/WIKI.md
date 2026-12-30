@@ -831,6 +831,8 @@ assets/bubble_anyway/textures/gui/background.png
 
 ## Sightplane 界面（可选）
 
-安装兼容的 Sightplane UI Library 后，标准气泡与标准按钮自动使用共享边框、字体与颜色；无需安装 Sightplane 主模组。自定义外观的气泡保留其美术资源。要恢复原样，将客户端配置 config/bubble_anyway/client.toml 中 [appearance] 下的 sightplaneUi 改为 false。未安装 UI 库时也可独立使用。
+安装兼容的 Sightplane UI Library 后，标准气泡与标准按钮使用共享字体、细边框、间距及真实高斯磨砂；无需安装 Sightplane 主模组。气泡作者独立指定的纹理／底色保留原样。无 UI Lib 时仍可独立使用，服务器无需安装 UI Lib。
 
-也可使用客户端命令 /bubbleui sightplane false 立即切回原外观，或用 /bubbleui sightplane true 重新启用。选择会保存在客户端配置中。标准边距、按钮间隔跟随 UI 库密度。
+如安装 Sightplane Config Mod，按 F7 切换到「信息气泡」，可调整气泡外观开关、背景高斯开关、模糊强度（0–3）、背景颜色透明度（0–1）和 RGB 颜色。应用会通过公共配置事务写入 config/bubble_anyway/sightplane-appearance.toml 并备份原文件；取消则弃用草稿。字体及密度仍在 UI Library 的通用配置中设定，不重复添加。旧 client.toml 的 appearance.sightplaneUi 仅在新配置首次创建时用于继承。
+
+游戏中也可使用客户端命令 /bubbleui sightplane false 即时恢复原有外观，/bubbleui sightplane true 恢复共享外观。选择会保存在客户端配置中。当前第三方 owner 使用 Config Mod 通用预览，实际效果在应用后立即显示。

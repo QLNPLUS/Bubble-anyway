@@ -1,0 +1,6 @@
+# Optional Sightplane UI appearance. Global font/density settings belong to the UI Library.
+enabled = true
+blurEnabled = true
+blurStrength = 2.0
+opacity = 0.35
+tintColor = "#303030"

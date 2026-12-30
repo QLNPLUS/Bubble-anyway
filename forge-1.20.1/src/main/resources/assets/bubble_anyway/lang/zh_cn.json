@@ -1,5 +1,17 @@
 {
   "mod.bubble_anyway.name": "信息气泡",
   "bubble_anyway.skin.auto": "气泡外观：安装时使用 Sightplane UI。",
-  "bubble_anyway.skin.original": "气泡外观：已恢复原样。"
+  "bubble_anyway.skin.original": "气泡外观：已恢复原样。",
+  "configui.owner.bubble_anyway": "信息气泡",
+  "configui.field.bubble_anyway.enabled": "Sightplane 气泡外观",
+  "configui.desc.bubble_anyway.enabled": "标准气泡使用共享样式；保留自定义美术资源。",
+  "configui.field.bubble_anyway.blurEnabled": "背景高斯模糊",
+  "configui.desc.bubble_anyway.blurEnabled": "仅模糊气泡窗口后方的场景。",
+  "configui.field.bubble_anyway.blurStrength": "模糊强度",
+  "configui.desc.bubble_anyway.blurStrength": "调整共享高斯滤镜强度；0 为关闭。",
+  "configui.field.bubble_anyway.opacity": "面板着色透明度",
+  "configui.desc.bubble_anyway.opacity": "控制磨砂背景颜色浓度；0 为透明，1 为不透明。",
+  "configui.field.bubble_anyway.tintColor": "面板背景色",
+  "configui.desc.bubble_anyway.tintColor": "设置磨砂气泡背景着色的 RGB。",
+  "bubble_anyway.skin.save_failed": "气泡外观保存失败，未应用草稿。"
 }

@@ -23,7 +23,10 @@ public final class BubbleAnywayClient {
                 .then(net.minecraft.commands.Commands.argument("enabled", com.mojang.brigadier.arguments.BoolArgumentType.bool())
                         .executes(ctx -> {
                             boolean on=com.mojang.brigadier.arguments.BoolArgumentType.getBool(ctx,"enabled");
-                            com.bubbleanyway.config.BubbleClientConfig.setSightplaneUi(on);
+                            if(!BubbleAppearance.setEnabled(on)){
+                                ctx.getSource().sendFailure(net.minecraft.network.chat.Component.translatable("bubble_anyway.skin.save_failed"));
+                                return 0;
+                            }
                             ctx.getSource().sendSuccess(() -> net.minecraft.network.chat.Component.translatable(
                                     on ? "bubble_anyway.skin.auto" : "bubble_anyway.skin.original"),false);
                             return 1;
@@ -111,6 +114,7 @@ public final class BubbleAnywayClient {
     public static void clientTick(TickEvent.ClientTickEvent event) {
         if (event.phase == TickEvent.Phase.END) {
             Minecraft minecraft = Minecraft.getInstance();
+            BubbleAppearance.tick();
             BubbleOverlay.clientTick(minecraft);
             BubbleDiagnostics.clientTick(minecraft);
         }

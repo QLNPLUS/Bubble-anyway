@@ -18,7 +18,7 @@ final class SightplaneSkin {
     private static Adapter adapter;
     private static boolean attempted;
     static Adapter current() {
-        if (!BubbleClientConfig.sightplaneUi()) return null;
+        if (!BubbleAppearance.enabled()) return null;
         if (!attempted) {
             attempted = true;
             if (ModList.get().isLoaded("sightplane_ui")) {
@@ -41,6 +41,7 @@ final class SightplaneSkin {
     static final class Adapter {
         final MethodHandle rect, edge, button, face, scale, generation, density, inset, gap;
         final int neutral, border, text;
+        final BubbleGlass glass;
         private Adapter() throws ReflectiveOperationException {
             Class<?> r = Class.forName(PKG+"UiGeometry$Rect"), t = Class.forName(PKG+"HoloTheme");
             Class<?> ui = Class.forName(PKG+"HoloUi"), btn = Class.forName(PKG+"UiButton");
@@ -67,6 +68,13 @@ final class SightplaneSkin {
             neutral = tokens.getField("NEUTRAL").getInt(null);
             border = tokens.getField("PANEL_BORDER").getInt(null);
             text = tokens.getField("TEXT").getInt(null);
+            BubbleGlass surface=null;
+            try{surface=new BubbleGlass();}
+            catch(ReflectiveOperationException|LinkageError unavailable){
+                LogUtils.getLogger().warn("Shared notification Gaussian unavailable; keeping tint",unavailable);
+            }
+            glass=surface;
+
         }
         Object density() {try{return (Object)density.invokeExact();}catch(Throwable ex){disable(ex);return null;}}
         int metric(Object d,boolean panel) {
@@ -86,8 +94,8 @@ final class SightplaneSkin {
         boolean panel(GuiGraphics g,Object bounds,int w,int h,float fade) {
             if (bounds==null) return false;
             try {
-                // A notification is a distinct HUD panel. Do not capture/blur the entire game per bubble.
-                g.fill(0,0,w,h,alpha(neutral&0xffffff|0xc0000000,fade));
+                var settings=BubbleAppearance.settings();
+                g.fill(0,0,w,h,alpha(settings.rgb()|(int)Math.round(255*settings.opacity())<<24,fade));
                 edge.invokeExact(g,bounds,alpha(border,fade));
                 return true;
             } catch(Throwable ex){disable(ex);return false;}

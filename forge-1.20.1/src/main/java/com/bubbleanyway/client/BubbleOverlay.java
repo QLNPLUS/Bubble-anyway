@@ -187,7 +187,7 @@ public final class BubbleOverlay {
 
     public static synchronized void clientTick(Minecraft minecraft) {
         if (minecraft.level == null) {
-            clear();
+            clear();releaseGlass();
             return;
         }
         animationNow(minecraft.isPaused());
@@ -230,11 +230,30 @@ public final class BubbleOverlay {
         long now = animationNow(minecraft.isPaused());
         Font font = minecraft.font;
         List<RenderBubble> renderBubbles = placements(now, font, screenWidth, screenHeight, layer);
-        if (renderBubbles.isEmpty()) return;
+        if (renderBubbles.isEmpty()) {
+            if (layer==null)releaseGlass();
+            return;
+        }
         // Avoid flushing lower layers for an empty pause pass.
         graphics.flush();
         minecraft.renderBuffers().bufferSource().endBatch();
         RenderSystem.disableDepthTest();
+        var currentSkin=SightplaneSkin.current();
+        if (currentSkin!=null && currentSkin.glass!=null) {
+            if(lastGlass!=null&&lastGlass!=currentSkin.glass)lastGlass.release();
+            lastGlass=currentSkin.glass;
+            var plates=new ArrayList<BubbleGlass.Plate>(renderBubbles.size());
+            var other=new ArrayList<BubbleGlass.Plate>();
+            for(var b:renderBubbles){
+                var plate=glassPlate(b,now);
+                if(plate.alpha()<=MIN_RENDER_ALPHA)continue;
+                (b.active.prepared.skin==currentSkin?plates:other).add(plate);
+            }
+            boolean overlapsLegacy=false;
+            for(var a:plates)for(var b:other)if(a.intersects(b))overlapsLegacy=true;
+            lastGlass.begin(graphics,currentSkin,plates,screenWidth,screenHeight,overlapsLegacy);
+            RenderSystem.disableDepthTest();
+        }else releaseGlass();
         float layerZ = layer == BubbleSpec.RenderLayer.BELOW_PAUSE
                 ? BELOW_PAUSE_Z
                 : ABOVE_PAUSE_Z;
@@ -248,6 +267,15 @@ public final class BubbleOverlay {
         RenderSystem.enableDepthTest();
     }
 
+    private static BubbleGlass lastGlass;
+    private static void releaseGlass(){if(lastGlass!=null){lastGlass.release();lastGlass=null;}}
+    private static BubbleGlass.Plate glassPlate(RenderBubble placement,long now){
+        var active=placement.active;var spec=active.spec;
+        double age=active.ageTicks(now);
+        float opacity=active.isClosing()?closingAlpha(spec,age,active.closeAgeTicks(now)):alpha(spec,age);
+        float[] pos=screenPosition(placement,now);
+        return new BubbleGlass.Plate(pos[0],pos[1],placement.layout.width*spec.scale(),placement.layout.height*spec.scale(),opacity);
+    }
     public static synchronized int activeCount() {
         return ACTIVE.size();
     }
@@ -293,6 +321,7 @@ public final class BubbleOverlay {
     }
 
     static synchronized void invalidateResources() {
+        releaseGlass();
         epoch++; dirty=true; nativeFace=null; styledFace=null;
         TEXTURE_SIZES.clear(); ICON_STACKS.clear();
         for (var tex : GENERATED_TEXTURES.values()) Minecraft.getInstance().getTextureManager().release(tex.texture());
@@ -438,6 +467,11 @@ public final class BubbleOverlay {
         float screenX = animatedPosition[0];
         float screenY = animatedPosition[1];
 
+        var activeSkin=active.prepared.skin;
+        if(lastGlass!=null && activeSkin!=null && lastGlass==activeSkin.glass){
+            lastGlass.paint(graphics,activeSkin,new BubbleGlass.Plate(screenX,screenY,layout.width*spec.scale(),layout.height*spec.scale(),alpha));
+            RenderSystem.disableDepthTest();
+        }
         graphics.pose().pushPose();
         graphics.pose().translate(screenX, screenY, bubbleZ);
         graphics.pose().scale(spec.scale(), spec.scale(), 1.0F);
