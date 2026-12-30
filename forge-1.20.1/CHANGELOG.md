@@ -1,5 +1,6 @@
 ## 1.7.0
 
+- Notification action rows fill their available inner width with equal peers and consistent gaps; narrow rows wrap and long labels are shortened within their actual hit boxes.
 - Use the UI Library Gaussian scene renderer for standard notifications (one cropped batch, ordered shared capture during fades or overlaps). Configure notification appearance through the Sightplane Config Mod, including tint, opacity, Gaussian enable and strength.
 - Optional Sightplane UI Library notification surfaces, controls and adjustable typography. Custom artwork and original standalone rendering remain available.
 - Reuse measured text, geometry and queue admission until the content or viewport changes. Rebuild these on resource reload, with no change to priority, click routing, animations or network format.

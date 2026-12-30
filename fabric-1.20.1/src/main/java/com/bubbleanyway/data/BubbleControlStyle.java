@@ -27,13 +27,12 @@ public final class BubbleControlStyle {
                 : disabled;
     }
 
-    public static BubbleControlStyle defaults() {
-        return new BubbleControlStyle(
+    private static final BubbleControlStyle DEFAULT = new BubbleControlStyle(
                 State.defaults(DEFAULT_NORMAL_BACKGROUND, DEFAULT_TEXT_COLOR),
                 State.defaults(DEFAULT_HOVER_BACKGROUND, DEFAULT_TEXT_COLOR),
                 State.defaults(DEFAULT_PRESSED_BACKGROUND, DEFAULT_TEXT_COLOR),
                 State.defaults(DEFAULT_DISABLED_BACKGROUND, DEFAULT_DISABLED_TEXT_COLOR));
-    }
+    public static BubbleControlStyle defaults() { return DEFAULT; }
 
     public static BubbleControlStyle fromJson(JsonElement element, BubbleControlStyle fallback) {
         BubbleControlStyle base = fallback == null ? defaults() : fallback;

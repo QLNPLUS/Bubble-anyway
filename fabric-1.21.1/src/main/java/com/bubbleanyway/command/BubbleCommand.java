@@ -30,11 +30,11 @@ public final class BubbleCommand {
                                 .then(CommandManager.literal("theme")
                                         .then(CommandManager.argument("theme", StringArgumentType.word())
                                                 .then(CommandManager.argument("text", StringArgumentType.greedyString())
-                                                        .executes(BubbleCommand::showTheme)))))
+                                                        .executes(BubbleCommand::showTheme))))))
                 .then(CommandManager.literal("clear")
                         .executes(context -> clear(context.getSource().getServer().getPlayerManager().getPlayerList()))
                         .then(CommandManager.argument("targets", EntityArgumentType.players())
-                                .executes(BubbleCommand::clearTargets)))));
+                                .executes(BubbleCommand::clearTargets))));
     }
 
     private static int show(CommandContext<ServerCommandSource> context) throws CommandSyntaxException {

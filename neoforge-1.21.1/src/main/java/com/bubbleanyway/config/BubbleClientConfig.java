@@ -9,6 +9,7 @@ public final class BubbleClientConfig {
     private static final String CONFIG_FILE = "bubble_anyway/client.toml";
     public static final ModConfigSpec SPEC;
 
+    private static final ModConfigSpec.BooleanValue SIGHTPLANE_UI;
     private static final ModConfigSpec.BooleanValue ENABLED;
     private static final ModConfigSpec.ConfigValue<String> FALLBACK;
     private static final ModConfigSpec.BooleanValue ADVANCEMENT_ENABLED;
@@ -53,6 +54,9 @@ public final class BubbleClientConfig {
         builder.pop();
         builder.pop();
 
+        builder.push("appearance");
+        SIGHTPLANE_UI=builder.comment("Legacy preference for optional Sightplane notification skin.").define("sightplaneUi",true);
+        builder.pop();
         builder.push("debug");
         DIAGNOSTICS_ENABLED = builder.comment("Log one automatic client diagnostics report after joining a world.")
                 .define("diagnosticsEnabled", false);
@@ -69,6 +73,8 @@ public final class BubbleClientConfig {
         container.registerConfig(ModConfig.Type.CLIENT, SPEC, CONFIG_FILE);
     }
 
+    public static boolean sightplaneUi(){return SIGHTPLANE_UI.get();}
+    public static void setSightplaneUi(boolean enabled){SIGHTPLANE_UI.set(enabled);SPEC.save();}
     public static boolean enabled() {
         return ENABLED.get();
     }

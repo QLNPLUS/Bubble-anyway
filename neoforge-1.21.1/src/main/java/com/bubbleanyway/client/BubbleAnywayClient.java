@@ -16,12 +16,32 @@ import org.lwjgl.glfw.GLFW;
 @Mod(value = BubbleAnyway.MOD_ID, dist = Dist.CLIENT)
 public final class BubbleAnywayClient {
     public BubbleAnywayClient(IEventBus modEventBus) {
+        modEventBus.addListener((net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent event) ->
+            event.registerReloadListener((net.minecraft.server.packs.resources.ResourceManagerReloadListener) manager -> BubbleOverlay.invalidateResources()));
+        modEventBus.addListener((net.neoforged.fml.event.lifecycle.FMLClientSetupEvent event) -> event.enqueueWork(BubbleAppearance::init));
+        NeoForge.EVENT_BUS.addListener(BubbleAnywayClient::registerCommands);
         NeoForge.EVENT_BUS.addListener(BubbleAnywayClient::replaceToast);
         NeoForge.EVENT_BUS.addListener(BubbleAnywayClient::renderHudLayerPost);
         NeoForge.EVENT_BUS.addListener(BubbleAnywayClient::renderScreenPre);
         NeoForge.EVENT_BUS.addListener(BubbleAnywayClient::renderScreenPost);
         NeoForge.EVENT_BUS.addListener(BubbleAnywayClient::screenMousePressed);
         NeoForge.EVENT_BUS.addListener(BubbleAnywayClient::clientTick);
+    }
+
+    public static void registerCommands(net.neoforged.neoforge.client.event.RegisterClientCommandsEvent event) {
+        var useSkin = net.minecraft.commands.Commands.literal("sightplane")
+                .then(net.minecraft.commands.Commands.argument("enabled", com.mojang.brigadier.arguments.BoolArgumentType.bool())
+                        .executes(ctx -> {
+                            boolean on=com.mojang.brigadier.arguments.BoolArgumentType.getBool(ctx,"enabled");
+                            if(!BubbleAppearance.setEnabled(on)){
+                                ctx.getSource().sendFailure(net.minecraft.network.chat.Component.translatable("bubble_anyway.skin.save_failed"));
+                                return 0;
+                            }
+                            ctx.getSource().sendSuccess(() -> net.minecraft.network.chat.Component.translatable(
+                                    on ? "bubble_anyway.skin.auto" : "bubble_anyway.skin.original"),false);
+                            return 1;
+                        }));
+        event.getDispatcher().register(net.minecraft.commands.Commands.literal("bubbleui").then(useSkin));
     }
 
     public static void renderScreenPre(ScreenEvent.Render.Pre event) {
@@ -72,6 +92,7 @@ public final class BubbleAnywayClient {
 
     public static void clientTick(ClientTickEvent.Post event) {
         Minecraft minecraft = Minecraft.getInstance();
+        BubbleAppearance.tick();
         BubbleOverlay.clientTick(minecraft);
         BubbleDiagnostics.clientTick(minecraft);
     }

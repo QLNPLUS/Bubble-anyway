@@ -623,10 +623,11 @@ public final class BubbleOverlay {
                         placement.y + placement.height, withAlpha(state.backgroundColor(), alpha));
             }
 
-            Component label = controlComponent(control.text(), state);
-            float labelScale = state.scale()*layout.scale;
-            int labelWidth = Math.round(font.width(label) * labelScale);
-            int labelHeight = Math.max(9, Math.round(9.0F * labelScale));
+            ControlLabel cachedLabel=placement.labels[interaction.ordinal()];
+            Component label=cachedLabel.component();
+            float labelScale=cachedLabel.scale();
+            int labelWidth=cachedLabel.width();
+            int labelHeight=cachedLabel.height();
             int labelX = placement.x + Math.max(0, (placement.width - labelWidth) / 2);
             int labelY = placement.y + Math.max(0, (placement.height - labelHeight) / 2);
             graphics.pose().pushPose();
@@ -1120,50 +1121,28 @@ public final class BubbleOverlay {
         }
 
         private static List<ControlPlacement> layoutControls(Font font, BubbleSpec spec, int width, int bodyHeight,float fontScale,SightplaneSkin.Adapter skin,int padding,int gap) {
-            if (spec.controls().isEmpty()) return List.of();
-            int available = Math.max(1, width - padding * 2);
-            List<List<ControlSize>> rows = new ArrayList<>();
-            List<ControlSize> row = new ArrayList<>();
-            if (spec.controls().layout() == BubbleControls.Layout.VERTICAL) {
-                for (BubbleControl control : spec.controls().items()) {
-                    rows.add(List.of(new ControlSize(control, Math.min(available,
-                            controlWidth(font, spec.controls(), control,fontScale)), controlHeight(spec.controls(), control,fontScale))));
+            if(spec.controls().isEmpty())return List.of();
+            int inset=BubbleControlRows.inset(width,padding);
+            int available=Math.max(1,width-inset*2);
+            boolean vertical=spec.controls().layout()==BubbleControls.Layout.VERTICAL;
+            int capacity=BubbleControlRows.capacity(available,gap,vertical);
+            var items=spec.controls().items();
+            var result=new ArrayList<ControlPlacement>(items.size());
+            int y=padding+bodyHeight+gap;
+            for(int start=0;start<items.size();start+=capacity){
+                int size=Math.min(capacity,items.size()-start),rowHeight=0;
+                for(int index=0;index<size;index++){
+                    BubbleControl control=items.get(start+index);
+                    rowHeight=Math.max(rowHeight,controlHeight(spec.controls(),control,fontScale));
                 }
-            } else {
-                int rowWidth = 0;
-                for (BubbleControl control : spec.controls().items()) {
-                    int controlWidth = Math.min(available, controlWidth(font, spec.controls(), control,fontScale));
-                    int required = row.isEmpty() ? controlWidth : rowWidth + gap + controlWidth;
-                    if (!row.isEmpty() && required > available) {
-                        rows.add(row);
-                        row = new ArrayList<>();
-                        rowWidth = 0;
-                    }
-                    row.add(new ControlSize(control, controlWidth, controlHeight(spec.controls(), control,fontScale)));
-                    rowWidth = row.size() == 1
-                            ? controlWidth
-                            : rowWidth + gap + controlWidth;
+                int x=inset;
+                for(int index=0;index<size;index++){
+                    BubbleControl control=items.get(start+index);
+                    int w=BubbleControlRows.width(available,gap,size,index);
+                    result.add(new ControlPlacement(control,x,y,w,rowHeight,skin==null?null:skin.bounds(x,y,w,rowHeight),labels(font,spec.controls(),control,w,fontScale)));
+                    x+=w+gap;
                 }
-                if (!row.isEmpty()) rows.add(row);
-            }
-
-            List<ControlPlacement> result = new ArrayList<>();
-            int y = padding + bodyHeight + (rows.isEmpty() ? 0 : gap);
-            for (List<ControlSize> controls : rows) {
-                int rowWidth = controls.stream().mapToInt(ControlSize::width).sum()
-                        + Math.max(0, controls.size() - 1) * gap;
-                int x = switch (spec.controls().alignment()) {
-                    case LEFT -> padding;
-                    case CENTER -> padding + Math.max(0, (available - rowWidth) / 2);
-                    case RIGHT -> padding + Math.max(0, available - rowWidth);
-                };
-                int rowHeight = controls.stream().mapToInt(ControlSize::height).max().orElse(0);
-                for (ControlSize control : controls) {
-                    result.add(new ControlPlacement(control.control(), x, y, control.width(), control.height(),
-                            skin==null?null:skin.bounds(x,y,control.width(),control.height())));
-                    x += control.width() + gap;
-                }
-                y += rowHeight + gap;
+                y+=rowHeight+gap;
             }
             return result;
         }
@@ -1176,10 +1155,13 @@ public final class BubbleOverlay {
         }
 
         private static int controlHeight(BubbleControls controls, BubbleControl control,float fontScale) {
-            BubbleControlStyle.State state = controls.style(control.style()).normal();
-            int automatic = Math.max(BubbleControl.DEFAULT_HEIGHT,
-                    Math.round(9.0F * (state.scale()*fontScale)) + state.padding() * 2);
-            return control.height() > 0 ? control.height() : automatic;
+            int h=BubbleControl.DEFAULT_HEIGHT;
+            BubbleControlStyle style=controls.style(control.style());
+            for(var mode:BubbleControlStyle.InteractionState.values()){
+                var value=style.state(mode);
+                h=Math.max(h,Math.round(9f*value.scale()*fontScale)+value.padding()*2+1);
+            }
+            return Math.max(h,control.height());
         }
 
         private static List<TextLine> layoutText(Font font, BubbleSpec spec, int contentWidth,float fontScale,SightplaneSkin.Adapter skin) {
@@ -1319,7 +1301,40 @@ public final class BubbleOverlay {
     private record ControlSize(BubbleControl control, int width, int height) {
     }
 
-    private record ControlPlacement(BubbleControl control, int x, int y, int width, int height,Object bounds) {
+
+    private record ControlLabel(Component component,int width,int height,float scale) {}
+    private static ControlLabel[] labels(Font font,BubbleControls controls,BubbleControl control,int width,float fontScale) {
+        var modes=BubbleControlStyle.InteractionState.values();
+        var labels=new ControlLabel[modes.length];
+        var style=controls.style(control.style());
+        String text=control.text()==null?"":control.text();
+        int count=text.codePointCount(0,text.length());
+        for(var mode:modes){
+            var state=style.state(mode);
+            float scale=state.scale()*fontScale;
+            int limit=Math.max(0,width-2*state.padding()-(state.shadow()?1:0));
+            Component label=controlComponent(text,state);
+            if(Math.ceil(font.width(label)*scale)>limit){
+                Component dots=controlComponent("…",state);
+                if(Math.ceil(font.width(dots)*scale)>limit)label=controlComponent("",state);
+                else{
+                    int low=0,high=count;
+                    while(low<high){
+                        int mid=(low+high+1)/2;
+                        String v=text.substring(0,text.offsetByCodePoints(0,mid))+"…";
+                        if(Math.ceil(font.width(controlComponent(v,state))*scale)<=limit)low=mid;
+                        else high=mid-1;
+                    }
+                    label=controlComponent(text.substring(0,text.offsetByCodePoints(0,low))+"…",state);
+                }
+            }
+            labels[mode.ordinal()]=new ControlLabel(label,Math.round(font.width(label)*scale),
+                    Math.max(9,Math.round(9f*scale)),scale);
+        }
+        return labels;
+    }
+
+    private record ControlPlacement(BubbleControl control, int x, int y, int width, int height,Object bounds,ControlLabel[] labels) {
         private boolean contains(double localX, double localY) {
             return localX >= x && localX < x + width && localY >= y && localY < y + height;
         }

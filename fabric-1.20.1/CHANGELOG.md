@@ -1,3 +1,10 @@
+## 1.7.0
+
+- Use supported Fabric Screen API mouse/render lifecycle hooks; remove the old invalid interface mixin that crashed the client before loading.
+- Notification action rows fill their available inner width with equal peers and consistent gaps; narrow rows wrap and long labels are shortened within their actual hit boxes.
+- Cache prepared notification text, icons, placement and priority admission until the content, viewport, font or resource packs change. Preserve packet format, click routing and animations.
+- Retain the native notification appearance; this loader/version has no compatible Sightplane UI Library in the supported matrix.
+
 ## 1.6.0
 
 - Recipe unlock bubbles now use the unlocked item's icon instead of the crafting station.

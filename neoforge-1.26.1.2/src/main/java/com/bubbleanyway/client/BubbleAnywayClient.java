@@ -22,6 +22,8 @@ public final class BubbleAnywayClient {
             Identifier.fromNamespaceAndPath(BubbleAnyway.MOD_ID, "bubble_overlay");
 
     public BubbleAnywayClient(IEventBus modEventBus) {
+        modEventBus.addListener((net.neoforged.neoforge.client.event.AddClientReloadListenersEvent event) ->
+            event.addListener(BubbleAnyway.id("layout_cache"),(net.minecraft.server.packs.resources.ResourceManagerReloadListener) manager -> BubbleOverlay.invalidateResources()));
         modEventBus.addListener(BubbleAnywayClient::registerGuiLayers);
         NeoForge.EVENT_BUS.addListener(BubbleAnywayClient::replaceToast);
         NeoForge.EVENT_BUS.addListener(BubbleAnywayClient::renderScreenPre);

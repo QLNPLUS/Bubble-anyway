@@ -1,3 +1,9 @@
+## 1.7.0
+
+- Notification action rows fill their available inner width with equal peers and consistent gaps; narrow rows wrap and long labels are shortened within their actual hit boxes.
+- Reuse prepared notification text, icons, placement and priority admission until content, viewport, font or resource packs change.
+- Optional Sightplane UI Library Gaussian surfaces, shared controls, fonts, spacing, and Config Mod registration. Standalone and authored theme behavior remains available.
+
 ## 1.6.0
 
 - Recipe unlock bubbles now use the unlocked item's icon instead of the crafting station.
