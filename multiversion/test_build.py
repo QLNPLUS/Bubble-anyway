@@ -1,6 +1,7 @@
 import json
 import unittest
 import zipfile
+from unittest.mock import patch
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import build
@@ -42,6 +43,24 @@ class BuildContract(unittest.TestCase):
             self.assertFalse(r['contentParity']);self.assertEqual(r['changed'],['Test.class'])
             self.assertEqual(r['removed'],['lang.json'])
             with self.assertRaises(ValueError):build.compare(a,a,'forge')
+    def test_generated_scope_and_adapter_drift_fail_closed(self):
+        node='fabric-1.20.1'
+        with TemporaryDirectory() as tmp:
+            root=Path(tmp);generator=root/'multi'
+            original=generator/build.JAVA;export=generator/'versions'/node/'build/bubble-export'
+            local=root/node/build.JAVA;common=Path('example/Flow.java')
+            def write(path,data):
+                path.parent.mkdir(parents=True,exist_ok=True);path.write_text(data,'utf8')
+            for folder in (original,export):write(folder/common,'class Flow {}')
+            for folder in (original,export,local):write(folder/build.ACCESSOR,'interface Toast {}')
+            with patch.object(build,'HERE',generator),patch.object(build,'ROOT',root):
+                self.assertEqual(build.verify_export(node),2)
+                write(local/build.ACCESSOR,'interface Changed {}')
+                with self.assertRaisesRegex(ValueError,'adapter differs'):build.verify_export(node)
+                write(local/build.ACCESSOR,'interface Toast {}');write(local/common,'class Flow {}')
+                with self.assertRaisesRegex(ValueError,'shadows'):build.verify_export(node)
+                (local/common).unlink();write(export/'Extra.java','class Extra {}')
+                with self.assertRaisesRegex(ValueError,'missing or extra'):build.verify_export(node)
     def test_legacy_fabric_adapter_drift_is_detectable(self):
         vs=[]
         for n in ('fabric-1.20.1','fabric-1.21.1'):
