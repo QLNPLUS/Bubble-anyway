@@ -1,3 +1,8 @@
+## 1.7.0
+
+- Optional Sightplane UI Library notification surfaces, controls and adjustable typography. Custom artwork and original standalone rendering remain available.
+- Reuse measured text, geometry and queue admission until the content or viewport changes. Rebuild these on resource reload, with no change to priority, click routing, animations or network format.
+
 ## 1.6.0
 
 - Recipe unlock bubbles now show the item the unlock lets you craft instead of the crafting station.

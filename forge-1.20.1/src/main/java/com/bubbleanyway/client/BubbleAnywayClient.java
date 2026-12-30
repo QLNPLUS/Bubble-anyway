@@ -18,6 +18,20 @@ public final class BubbleAnywayClient {
     }
 
     @SubscribeEvent
+    public static void registerCommands(net.minecraftforge.client.event.RegisterClientCommandsEvent event) {
+        var useSkin = net.minecraft.commands.Commands.literal("sightplane")
+                .then(net.minecraft.commands.Commands.argument("enabled", com.mojang.brigadier.arguments.BoolArgumentType.bool())
+                        .executes(ctx -> {
+                            boolean on=com.mojang.brigadier.arguments.BoolArgumentType.getBool(ctx,"enabled");
+                            com.bubbleanyway.config.BubbleClientConfig.setSightplaneUi(on);
+                            ctx.getSource().sendSuccess(() -> net.minecraft.network.chat.Component.translatable(
+                                    on ? "bubble_anyway.skin.auto" : "bubble_anyway.skin.original"),false);
+                            return 1;
+                        }));
+        event.getDispatcher().register(net.minecraft.commands.Commands.literal("bubbleui").then(useSkin));
+    }
+
+    @SubscribeEvent
     public static void renderHud(RenderGuiEvent.Post event) {
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.screen != null) {

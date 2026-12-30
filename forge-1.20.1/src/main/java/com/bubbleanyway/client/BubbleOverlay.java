@@ -47,6 +47,17 @@ public final class BubbleOverlay {
     private static final Map<GeneratedTextureKey, PreparedTexture> GENERATED_TEXTURES = new HashMap<>();
     // Keyed by the raw icon string so icons sharing one item ID but differing by NBT stay distinct.
     private static final Map<String, ItemStack> ICON_STACKS = new HashMap<>();
+    // Geometry is shared by admission, draw and hit testing. Time-based opacity/motion is not cached.
+    private static List<RenderBubble> ordered = List.of(), lower = List.of(), upper = List.of();
+    private static boolean dirty = true;
+    private static long epoch, fontRevision;
+    private static int viewWidth = -1, viewHeight = -1;
+    private static Font nativeFace, styledFace;
+    private static float styledScale = 1;
+    private static Object density;
+    private static double outputScale = 1;
+    private static int insetPx, gapPx;
+    private static SightplaneSkin.Adapter skin;
     private static long sequence;
     private static long generatedTextureSequence;
     private static long logicalNow;
@@ -79,9 +90,10 @@ public final class BubbleOverlay {
             ACTIVE.removeIf(active -> active.spec.id().equals(spec.id()));
             PENDING.removeIf(queued -> queued.spec.id().equals(spec.id()));
         }
-        PENDING.add(new QueuedBubble(spec, sequence++, serverSourced));
-        PENDING.sort(Comparator.comparingInt((QueuedBubble queued) -> queued.spec.priority()).reversed()
-                .thenComparingLong(QueuedBubble::sequence));
+        dirty = true;
+        var queued = new QueuedBubble(spec, sequence++, serverSourced, new Prepared());
+        int insertion = java.util.Collections.binarySearch(PENDING, queued, QUEUE_ORDER);
+        PENDING.add(-insertion - 1, queued);
         // A queued bubble is accepted immediately. Toast integration can cancel the original
         // Toast because the bubble will be promoted when its screen region has room.
         return true;
@@ -114,13 +126,7 @@ public final class BubbleOverlay {
             return false;
         }
         long now = animationNow(minecraft.isPaused());
-        List<ActiveBubble> visible = snapshot(now, minecraft.font, screenWidth, screenHeight);
-        List<RenderBubble> placements = buildPlacements(visible, minecraft.font, screenWidth, screenHeight);
-        if (layer != null) {
-            placements.removeIf(placement -> placement.active.spec.renderLayer() != layer);
-        }
-        placements.sort(Comparator.comparingInt((RenderBubble bubble) -> bubble.active.spec.priority())
-                .thenComparingLong(bubble -> bubble.active.sequence));
+        List<RenderBubble> placements = placements(now, minecraft.font, screenWidth, screenHeight, layer);
         for (int index = placements.size() - 1; index >= 0; index--) {
             RenderBubble placement = placements.get(index);
             float[] position = screenPosition(placement, now);
@@ -161,11 +167,14 @@ public final class BubbleOverlay {
                 changed = true;
             }
         }
-        ACTIVE.removeIf(active -> active.isClosing() && active.closeDuration() <= 0);
+        dirty |= ACTIVE.removeIf(active -> active.isClosing() && active.closeDuration() <= 0);
+        dirty |= changed;
         return changed;
     }
 
     public static synchronized void clear() {
+        ordered = lower = upper = List.of();
+        dirty = true;
         ACTIVE.clear();
         PENDING.clear();
         pressedBubbleId = "";
@@ -220,35 +229,18 @@ public final class BubbleOverlay {
 
         long now = animationNow(minecraft.isPaused());
         Font font = minecraft.font;
-        List<ActiveBubble> visible = snapshot(now, font, screenWidth, screenHeight);
-        if (visible.isEmpty()) {
-            return;
-        }
-
-        // Finish lower GUI batches first so this layer cannot be reordered below them.
+        List<RenderBubble> renderBubbles = placements(now, font, screenWidth, screenHeight, layer);
+        if (renderBubbles.isEmpty()) return;
+        // Avoid flushing lower layers for an empty pause pass.
         graphics.flush();
         minecraft.renderBuffers().bufferSource().endBatch();
         RenderSystem.disableDepthTest();
-
-        List<RenderBubble> renderBubbles = buildPlacements(visible, font, screenWidth, screenHeight);
-        if (layer != null) {
-            renderBubbles.removeIf(bubble -> bubble.active.spec.renderLayer() != layer);
-        }
-        if (renderBubbles.isEmpty()) {
-            RenderSystem.enableDepthTest();
-            return;
-        }
-
-        // Draw lower-priority/older bubbles first. The later draw call is the visible top layer
-        // whenever two bubble rectangles overlap.
-        renderBubbles.sort(Comparator.comparingInt((RenderBubble bubble) -> bubble.active.spec.priority())
-                .thenComparingLong(bubble -> bubble.active.sequence));
         float layerZ = layer == BubbleSpec.RenderLayer.BELOW_PAUSE
                 ? BELOW_PAUSE_Z
                 : ABOVE_PAUSE_Z;
         int layerIndex = 0;
         for (RenderBubble bubble : renderBubbles) {
-            renderBubble(minecraft, graphics, font, bubble,
+            renderBubble(minecraft, graphics, bubble.active.prepared.font, bubble,
                     now,
                     layerZ + layerIndex++ * BUBBLE_LAYER_STEP);
         }
@@ -268,18 +260,44 @@ public final class BubbleOverlay {
         return renderCallbackSeen;
     }
 
-    private static synchronized List<ActiveBubble> snapshot(
-            long now,
-            Font font,
-            int screenWidth,
-            int screenHeight) {
-        ACTIVE.removeIf(active -> active.isClosing()
+    private static synchronized List<RenderBubble> placements(long now, Font font, int width, int height,
+            BubbleSpec.RenderLayer layer) {
+        if (ACTIVE.isEmpty() && PENDING.isEmpty()) { ordered=lower=upper=List.of(); return List.of(); }
+        dirty |= ACTIVE.removeIf(active -> active.isClosing()
                 ? active.closeAgeTicks(now) >= active.closeDuration()
                 : active.spec.duration() != -1 && active.ageTicks(now) >= active.spec.duration());
-        promotePending(now, font, screenWidth, screenHeight);
-        return List.copyOf(ACTIVE);
+        var nextSkin = SightplaneSkin.current();
+        Font themed = nextSkin == null ? font : nextSkin.font(font);
+        float scale = nextSkin == null ? 1 : nextSkin.textScale();
+        Object nextDensity=nextSkin==null?null:nextSkin.density();
+        double pixelsPerUnit=Minecraft.getInstance().getWindow().getGuiScale();
+        long rev = nextSkin == null ? 0 : nextSkin.revision();
+        if (width != viewWidth || height != viewHeight || nativeFace != font || skin != nextSkin
+                || density!=nextDensity || Double.compare(outputScale,pixelsPerUnit)!=0
+                || themed != styledFace || Float.compare(styledScale,scale) != 0 || rev != fontRevision) {
+            density=nextDensity; outputScale=pixelsPerUnit;
+            if(nextSkin!=null && density!=null){insetPx=nextSkin.metric(density,true); gapPx=nextSkin.metric(density,false);}
+            viewWidth=width; viewHeight=height; nativeFace=font; skin=nextSkin;
+            styledFace=themed; styledScale=scale; fontRevision=rev; dirty=true; epoch++;
+        }
+        if (dirty) {
+            promotePending(now, font, width, height);
+            var draw = buildPlacements(ACTIVE, font, width, height);
+            draw.sort(Comparator.comparingInt((RenderBubble b) -> b.active.spec.priority())
+                    .thenComparingLong(b -> b.active.sequence));
+            var low = new ArrayList<RenderBubble>(); var high = new ArrayList<RenderBubble>();
+            for (var b : draw) (b.active.spec.renderLayer()==BubbleSpec.RenderLayer.ABOVE_PAUSE ? high : low).add(b);
+            ordered=List.copyOf(draw); lower=List.copyOf(low); upper=List.copyOf(high); dirty=false;
+        }
+        return layer==null ? ordered : layer==BubbleSpec.RenderLayer.ABOVE_PAUSE ? upper : lower;
     }
 
+    static synchronized void invalidateResources() {
+        epoch++; dirty=true; nativeFace=null; styledFace=null;
+        TEXTURE_SIZES.clear(); ICON_STACKS.clear();
+        for (var tex : GENERATED_TEXTURES.values()) Minecraft.getInstance().getTextureManager().release(tex.texture());
+        GENERATED_TEXTURES.clear();
+    }
     private static synchronized long animationNow(boolean paused) {
         long wallNow = System.nanoTime();
         if (!clockInitialized) {
@@ -293,35 +311,28 @@ public final class BubbleOverlay {
     }
 
     private static void promotePending(long now, Font font, int screenWidth, int screenHeight) {
-        boolean promoted;
-        do {
-            promoted = false;
-            List<QueuedBubble> waiting = new ArrayList<>(PENDING);
-            for (QueuedBubble queued : waiting) {
-                ActiveBubble candidate = new ActiveBubble(queued.spec, now, queued.sequence, queued.serverSourced);
-                List<ActiveBubble> trial = new ArrayList<>(ACTIVE);
-                trial.add(candidate);
-                trial.sort(ACTIVE_ORDER);
-                List<RenderBubble> placements = buildPlacements(trial, font, screenWidth, screenHeight);
-                RenderBubble candidatePlacement = placements.stream()
-                        .filter(placement -> placement.active == candidate)
-                        .findFirst()
-                        .orElse(null);
-                // Existing bubbles may already be outside the current viewport after a resize or
-                // anchor stack change. Only the candidate must fit before it becomes visible.
-                if (candidatePlacement == null || !fitsOnScreen(candidatePlacement, screenWidth, screenHeight)) {
-                    continue;
-                }
-
-                PENDING.remove(queued);
-                ACTIVE.add(candidate);
-                ACTIVE.sort(ACTIVE_ORDER);
-                playSound(candidate.spec);
-                promoted = true;
-                break;
+        if (PENDING.isEmpty()) return;
+        // Only earlier bubbles at the same anchor can affect this candidate. Waiting entries
+        // are visited in priority/sequence order: admitting a later entry cannot make a
+        // previously rejected entry fit. Do not rebuild all active rectangles per trial.
+        for (var it = PENDING.iterator(); it.hasNext();) {
+            QueuedBubble queued = it.next();
+            ActiveBubble candidate = new ActiveBubble(queued.spec, now, queued.sequence, queued.serverSourced, queued.prepared);
+            int insertion = -java.util.Collections.binarySearch(ACTIVE,candidate,ACTIVE_ORDER)-1;
+            int offset=0;
+            for (int i=0;i<insertion;i++) {
+                var before=ACTIVE.get(i);
+                if (before.spec.anchor()==candidate.spec.anchor()) offset+=prepare(before,font,screenWidth).layout.scaledHeight+SCREEN_MARGIN;
             }
-        } while (promoted && !PENDING.isEmpty());
+            RenderBubble proposed=place(candidate,font,screenWidth,screenHeight,offset);
+            if (!fitsOnScreen(proposed,screenWidth,screenHeight)) continue;
+            it.remove(); ACTIVE.add(insertion,candidate); playSound(candidate.spec);
+        }
     }
+
+    private static final Comparator<QueuedBubble> QUEUE_ORDER =
+            Comparator.comparingInt((QueuedBubble queued) -> queued.spec.priority()).reversed()
+                    .thenComparingLong(QueuedBubble::sequence);
 
     private static boolean fitsOnScreen(RenderBubble placement, int screenWidth, int screenHeight) {
         return placement.targetX >= SCREEN_MARGIN
@@ -342,14 +353,31 @@ public final class BubbleOverlay {
         EnumMap<BubbleSpec.Anchor, Integer> stackOffsets = new EnumMap<>(BubbleSpec.Anchor.class);
         List<RenderBubble> placements = new ArrayList<>(bubbles.size());
         for (ActiveBubble active : bubbles) {
-            ResolvedIcon icon = resolveIcon(active.spec);
-            BubbleLayout layout = BubbleLayout.create(font, active.spec, screenWidth, !icon.isEmpty());
-            int stackOffset = stackOffsets.getOrDefault(active.spec.anchor(), 0);
-            float[] target = targetPosition(active.spec, layout, stackOffset, screenWidth, screenHeight);
-            placements.add(new RenderBubble(active, layout, icon, stackOffset, target[0], target[1]));
-            stackOffsets.put(active.spec.anchor(), stackOffset + layout.scaledHeight + SCREEN_MARGIN);
+            int offset=stackOffsets.getOrDefault(active.spec.anchor(),0);
+            var placed=place(active,font,screenWidth,screenHeight,offset);
+            placements.add(placed);
+            stackOffsets.put(active.spec.anchor(),offset+placed.layout.scaledHeight+SCREEN_MARGIN);
         }
         return placements;
+    }
+
+    private static RenderBubble place(ActiveBubble active,Font font,int screenWidth,int screenHeight,int offset) {
+        var p=prepare(active,font,screenWidth);
+        float[] target=targetPosition(active.spec,p.layout,offset,screenWidth,screenHeight);
+        return new RenderBubble(active,p.layout,p.icon,offset,target[0],target[1]);
+    }
+
+    private static Prepared prepare(ActiveBubble active,Font font,int screenWidth) {
+        var p = active.prepared;
+        if (p.epoch != epoch) {
+            p.epoch=epoch; p.skin=skin!=null && SightplaneSkin.standardSurface(active.spec) ? skin : null;
+            p.font=p.skin==null?font:styledFace;
+            p.icon=resolveIcon(active.spec);
+            p.layout=BubbleLayout.create(p.font,active.spec,screenWidth,!p.icon.isEmpty(),
+                    p.skin==null?1f:styledScale, p.skin);
+            p.bounds=p.skin==null?null:p.skin.bounds(0,0,p.layout.width,p.layout.height);
+        }
+        return p;
     }
 
     private static float[] targetPosition(
@@ -404,12 +432,7 @@ public final class BubbleOverlay {
         if (alpha <= MIN_RENDER_ALPHA) {
             return;
         }
-        float slideEntrance = eased(Math.min(1.0F, spec.slideIn() <= 0 ? 1.0F : (float) (age / spec.slideIn())));
-
-        // The placement was calculated together with the queue admission test. Reuse it here
-        // so the rendered rectangle and the reserved rectangle are identical.
-        float targetX = placement.targetX;
-        float targetY = placement.targetY;
+        // Motion uses the same geometry as click routing; only animation is time-dependent.
 
         float[] animatedPosition = screenPosition(placement, now);
         float screenX = animatedPosition[0];
@@ -418,21 +441,23 @@ public final class BubbleOverlay {
         graphics.pose().pushPose();
         graphics.pose().translate(screenX, screenY, bubbleZ);
         graphics.pose().scale(spec.scale(), spec.scale(), 1.0F);
-        if (!spec.backgroundTexture().isBlank()) {
+        var material = active.prepared;
+        boolean painted = material.skin!=null && material.skin.panel(graphics,material.bounds,layout.width,layout.height,alpha);
+        if (!painted && !spec.backgroundTexture().isBlank()) {
             ResourceLocation sourceTexture = ResourceLocation.tryParse(spec.backgroundTexture());
             if (!drawTexture(graphics, sourceTexture, spec.backgroundBorder(), spec.backgroundGuide(),
                     0, 0, layout.width, layout.height, alpha)) {
                 graphics.fill(0, 0, layout.width, layout.height, withAlpha(spec.backgroundColor(), alpha));
             }
-        } else {
+        } else if (!painted) {
             graphics.fill(0, 0, layout.width, layout.height, withAlpha(spec.backgroundColor(), alpha));
         }
 
         if (!icon.isEmpty()) {
-            int iconY = spec.padding() + Math.max(0,
+            int iconY = layout.padding + Math.max(0,
                     (layout.bodyHeight - layout.iconSize) / 2);
             graphics.pose().pushPose();
-            graphics.pose().translate(spec.padding() + spec.iconOffsetX(),
+            graphics.pose().translate(layout.padding + spec.iconOffsetX(),
                     iconY + spec.iconOffsetY(), 0.0F);
             RenderSystem.enableBlend();
             RenderSystem.defaultBlendFunc();
@@ -461,10 +486,10 @@ public final class BubbleOverlay {
             RenderSystem.disableDepthTest();
         }
 
-        int textY = spec.padding() + spec.textOffsetY();
+        int textY = layout.padding + spec.textOffsetY();
         for (int lineIndex = 0; lineIndex < layout.lines.size(); lineIndex++) {
             TextLine line = layout.lines.get(lineIndex);
-            int lineWidth = line.width(font);
+            int lineWidth = line.width();
             int textX = switch (spec.textAlignment()) {
                 case LEFT -> layout.textStartX;
                 case CENTER -> layout.textStartX + (layout.textAreaWidth - lineWidth) / 2;
@@ -476,13 +501,13 @@ public final class BubbleOverlay {
             for (TextRun run : line.runs()) {
                 graphics.pose().pushPose();
                 graphics.pose().translate(runX, textY, 0.0F);
-                graphics.pose().scale(run.part().scale(), run.part().scale(), 1.0F);
+                graphics.pose().scale(run.scale(), run.scale(), 1.0F);
                 graphics.drawString(font, run.component(), 0, 0,
                         withAlpha(run.part().color(), alpha), run.part().shadow());
                 graphics.pose().popPose();
-                runX += Math.round(font.width(run.component()) * run.part().scale());
+                runX += run.advance();
             }
-            textY += line.height(font);
+            textY += line.height();
             if (lineIndex + 1 < layout.lines.size()) {
                 textY += spec.lineSpacing();
             }
@@ -543,26 +568,36 @@ public final class BubbleOverlay {
                     : BubbleControlStyle.InteractionState.NORMAL;
             BubbleControlStyle.State state = style.state(interaction);
 
-            if (!state.backgroundTexture().isBlank()) {
+            boolean painted=layout.skin!=null && state.backgroundTexture().isBlank()
+                    && switch(state.backgroundColor()) {
+                        case BubbleControlStyle.DEFAULT_NORMAL_BACKGROUND, BubbleControlStyle.DEFAULT_HOVER_BACKGROUND,
+                             BubbleControlStyle.DEFAULT_DISABLED_BACKGROUND, BubbleControlStyle.DEFAULT_PRESSED_BACKGROUND -> true;
+                        default -> false;
+                    } &&
+                    layout.skin.control(graphics,placement.bounds,control.enabled(),
+                            interaction==BubbleControlStyle.InteractionState.HOVER,
+                            interaction==BubbleControlStyle.InteractionState.PRESSED,alpha);
+            if (!painted && !state.backgroundTexture().isBlank()) {
                 ResourceLocation sourceTexture = ResourceLocation.tryParse(state.backgroundTexture());
                 if (!drawTexture(graphics, sourceTexture, state.backgroundBorder(), state.backgroundGuide(),
                         placement.x, placement.y, placement.width, placement.height, alpha)) {
                     graphics.fill(placement.x, placement.y, placement.x + placement.width,
                             placement.y + placement.height, withAlpha(state.backgroundColor(), alpha));
                 }
-            } else {
+            } else if (!painted) {
                 graphics.fill(placement.x, placement.y, placement.x + placement.width,
                         placement.y + placement.height, withAlpha(state.backgroundColor(), alpha));
             }
 
             Component label = controlComponent(control.text(), state);
-            int labelWidth = Math.round(font.width(label) * state.scale());
-            int labelHeight = Math.max(9, Math.round(9.0F * state.scale()));
+            float labelScale = state.scale()*layout.scale;
+            int labelWidth = Math.round(font.width(label) * labelScale);
+            int labelHeight = Math.max(9, Math.round(9.0F * labelScale));
             int labelX = placement.x + Math.max(0, (placement.width - labelWidth) / 2);
             int labelY = placement.y + Math.max(0, (placement.height - labelHeight) / 2);
             graphics.pose().pushPose();
             graphics.pose().translate(labelX, labelY, 0.0F);
-            graphics.pose().scale(state.scale(), state.scale(), 1.0F);
+            graphics.pose().scale(labelScale, labelScale, 1.0F);
             graphics.drawString(font, label, 0, 0, withAlpha(state.textColor(), alpha), state.shadow());
             graphics.pose().popPose();
         }
@@ -876,9 +911,11 @@ public final class BubbleOverlay {
         private final long createdAt;
         private final long sequence;
         private final boolean serverSourced;
+        private final Prepared prepared;
         private long closingAt = NOT_CLOSING;
 
-        private ActiveBubble(BubbleSpec spec, long createdAt, long sequence, boolean serverSourced) {
+        private ActiveBubble(BubbleSpec spec, long createdAt, long sequence, boolean serverSourced, Prepared prepared) {
+            this.prepared = prepared;
             this.spec = spec;
             this.createdAt = createdAt;
             this.sequence = sequence;
@@ -914,7 +951,12 @@ public final class BubbleOverlay {
         }
     }
 
-    private record QueuedBubble(BubbleSpec spec, long sequence, boolean serverSourced) {
+    // Live entries own their geometry. Replaced, removed or disconnected entries cannot leak into a global cache.
+    private static final class Prepared {
+        long epoch=Long.MIN_VALUE; Font font; BubbleLayout layout; ResolvedIcon icon;
+        SightplaneSkin.Adapter skin; Object bounds;
+    }
+    private record QueuedBubble(BubbleSpec spec, long sequence, boolean serverSourced, Prepared prepared) {
     }
 
     private record RenderBubble(
@@ -955,6 +997,9 @@ public final class BubbleOverlay {
     }
 
     private static final class BubbleLayout {
+        private final int padding;
+        private final float scale;
+        private final SightplaneSkin.Adapter skin;
         private final List<TextLine> lines;
         private final int width;
         private final int height;
@@ -975,7 +1020,8 @@ public final class BubbleOverlay {
                 int bodyHeight,
                 int textStartX,
                 int textAreaWidth,
-                List<ControlPlacement> controls) {
+                List<ControlPlacement> controls, int padding, float fontScale, SightplaneSkin.Adapter skin) {
+            this.padding=padding; this.scale=fontScale; this.skin=skin;
             this.lines = lines;
             this.width = width;
             this.height = height;
@@ -988,120 +1034,128 @@ public final class BubbleOverlay {
             this.controls = List.copyOf(controls);
         }
 
-        private static BubbleLayout create(Font font, BubbleSpec spec, int screenWidth, boolean hasIcon) {
+        private static BubbleLayout create(Font font, BubbleSpec spec, int screenWidth, boolean hasIcon, float fontScale, SightplaneSkin.Adapter skin) {
+            // Standard appearances follow the library's physical-pixel grid; explicit author
+            // values remain in bubble-local units, the same space used for pointer hit tests.
+            double pxPerLocal = Math.max(.001, outputScale * spec.scale());
+            int padding = skin!=null && spec.padding()==BubbleSpec.DEFAULT_PADDING ?
+                    Math.max(1,(int)Math.round(insetPx/pxPerLocal)) : spec.padding();
+            int gap = skin!=null && spec.controls().gap()==4 ?
+                    Math.max(1,(int)Math.round(gapPx/pxPerLocal)) : spec.controls().gap();
             int maxWidth = Math.min(spec.maxWidth(), Math.max(40, screenWidth - SCREEN_MARGIN * 2));
             int iconWidth = hasIcon ? spec.iconSize() + spec.iconGap() : 0;
             int contentWidth = spec.width() > 0
-                    ? Math.max(1, spec.width() - spec.padding() * 2 - iconWidth)
-                    : Math.max(1, maxWidth - spec.padding() * 2 - iconWidth);
-            List<TextLine> lines = layoutText(font, spec, contentWidth);
-            int measuredWidth = lines.stream().mapToInt(line -> line.width(font)).max().orElse(0);
-            int controlsWidth = controlsWidth(font, spec, maxWidth);
+                    ? Math.max(1, spec.width() - padding * 2 - iconWidth)
+                    : Math.max(1, maxWidth - padding * 2 - iconWidth);
+            List<TextLine> lines = layoutText(font, spec, contentWidth,fontScale,skin);
+            int measuredWidth = lines.stream().mapToInt(TextLine::width).max().orElse(0);
+            int controlsWidth = controlsWidth(font, spec, maxWidth,fontScale,gap);
             int width = spec.width() > 0
                     ? spec.width()
-                    : Math.max(autoWidth(measuredWidth, spec.padding(), iconWidth, maxWidth, spec.scale()),
-                    Math.min(maxWidth, controlsWidth + spec.padding() * 2));
+                    : Math.max(autoWidth(measuredWidth, padding, iconWidth, maxWidth, spec.scale()),
+                    Math.min(maxWidth, controlsWidth + padding * 2));
             int lineSpacingHeight = Math.max(0, lines.size() - 1) * spec.lineSpacing();
-            int bodyHeight = Math.max(Math.max(9, lines.stream().mapToInt(line -> line.height(font)).sum()
+            int bodyHeight = Math.max(Math.max(9, lines.stream().mapToInt(TextLine::height).sum()
                     + lineSpacingHeight), hasIcon ? spec.iconSize() : 0);
-            List<ControlPlacement> controls = layoutControls(font, spec, width, bodyHeight);
+            List<ControlPlacement> controls = layoutControls(font, spec, width, bodyHeight,fontScale,skin,padding,gap);
             int controlsHeight = controls.isEmpty() ? 0
                     : controls.stream().mapToInt(control -> control.y + control.height).max().orElse(0)
-                    - (spec.padding() + bodyHeight);
-            int minimumHeight = spec.padding() * 2 + bodyHeight + controlsHeight;
+                    - (padding + bodyHeight);
+            int minimumHeight = padding * 2 + bodyHeight + controlsHeight;
             int height = spec.height() > 0 ? Math.max(spec.height(), minimumHeight) : minimumHeight;
-            int textStartX = spec.padding() + iconWidth;
-            int textAreaWidth = Math.max(1, width - spec.padding() - textStartX);
+            int textStartX = padding + iconWidth;
+            int textAreaWidth = Math.max(1, width - padding - textStartX);
             return new BubbleLayout(lines, width, height, spec.scale(), hasIcon ? spec.iconSize() : 0,
-                    bodyHeight, textStartX, textAreaWidth, controls);
+                    bodyHeight, textStartX, textAreaWidth, controls,padding,fontScale,skin);
         }
 
-        private static int controlsWidth(Font font, BubbleSpec spec, int maxWidth) {
+        private static int controlsWidth(Font font, BubbleSpec spec, int maxWidth,float fontScale,int gap) {
             if (spec.controls().isEmpty()) return 0;
             int width = 0;
             if (spec.controls().layout() == BubbleControls.Layout.VERTICAL) {
                 for (BubbleControl control : spec.controls().items()) {
-                    width = Math.max(width, controlWidth(font, spec.controls(), control));
+                    width = Math.max(width, controlWidth(font, spec.controls(), control,fontScale));
                 }
                 return width;
             }
             for (int index = 0; index < spec.controls().items().size(); index++) {
-                if (index > 0) width += spec.controls().gap();
-                width += controlWidth(font, spec.controls(), spec.controls().items().get(index));
+                if (index > 0) width += gap;
+                width += controlWidth(font, spec.controls(), spec.controls().items().get(index),fontScale);
             }
             return Math.min(maxWidth, width);
         }
 
-        private static List<ControlPlacement> layoutControls(Font font, BubbleSpec spec, int width, int bodyHeight) {
+        private static List<ControlPlacement> layoutControls(Font font, BubbleSpec spec, int width, int bodyHeight,float fontScale,SightplaneSkin.Adapter skin,int padding,int gap) {
             if (spec.controls().isEmpty()) return List.of();
-            int available = Math.max(1, width - spec.padding() * 2);
+            int available = Math.max(1, width - padding * 2);
             List<List<ControlSize>> rows = new ArrayList<>();
             List<ControlSize> row = new ArrayList<>();
             if (spec.controls().layout() == BubbleControls.Layout.VERTICAL) {
                 for (BubbleControl control : spec.controls().items()) {
                     rows.add(List.of(new ControlSize(control, Math.min(available,
-                            controlWidth(font, spec.controls(), control)), controlHeight(spec.controls(), control))));
+                            controlWidth(font, spec.controls(), control,fontScale)), controlHeight(spec.controls(), control,fontScale))));
                 }
             } else {
                 int rowWidth = 0;
                 for (BubbleControl control : spec.controls().items()) {
-                    int controlWidth = Math.min(available, controlWidth(font, spec.controls(), control));
-                    int required = row.isEmpty() ? controlWidth : rowWidth + spec.controls().gap() + controlWidth;
+                    int controlWidth = Math.min(available, controlWidth(font, spec.controls(), control,fontScale));
+                    int required = row.isEmpty() ? controlWidth : rowWidth + gap + controlWidth;
                     if (!row.isEmpty() && required > available) {
                         rows.add(row);
                         row = new ArrayList<>();
                         rowWidth = 0;
                     }
-                    row.add(new ControlSize(control, controlWidth, controlHeight(spec.controls(), control)));
+                    row.add(new ControlSize(control, controlWidth, controlHeight(spec.controls(), control,fontScale)));
                     rowWidth = row.size() == 1
                             ? controlWidth
-                            : rowWidth + spec.controls().gap() + controlWidth;
+                            : rowWidth + gap + controlWidth;
                 }
                 if (!row.isEmpty()) rows.add(row);
             }
 
             List<ControlPlacement> result = new ArrayList<>();
-            int y = spec.padding() + bodyHeight + (rows.isEmpty() ? 0 : spec.controls().gap());
+            int y = padding + bodyHeight + (rows.isEmpty() ? 0 : gap);
             for (List<ControlSize> controls : rows) {
                 int rowWidth = controls.stream().mapToInt(ControlSize::width).sum()
-                        + Math.max(0, controls.size() - 1) * spec.controls().gap();
+                        + Math.max(0, controls.size() - 1) * gap;
                 int x = switch (spec.controls().alignment()) {
-                    case LEFT -> spec.padding();
-                    case CENTER -> spec.padding() + Math.max(0, (available - rowWidth) / 2);
-                    case RIGHT -> spec.padding() + Math.max(0, available - rowWidth);
+                    case LEFT -> padding;
+                    case CENTER -> padding + Math.max(0, (available - rowWidth) / 2);
+                    case RIGHT -> padding + Math.max(0, available - rowWidth);
                 };
                 int rowHeight = controls.stream().mapToInt(ControlSize::height).max().orElse(0);
                 for (ControlSize control : controls) {
-                    result.add(new ControlPlacement(control.control(), x, y, control.width(), control.height()));
-                    x += control.width() + spec.controls().gap();
+                    result.add(new ControlPlacement(control.control(), x, y, control.width(), control.height(),
+                            skin==null?null:skin.bounds(x,y,control.width(),control.height())));
+                    x += control.width() + gap;
                 }
-                y += rowHeight + spec.controls().gap();
+                y += rowHeight + gap;
             }
             return result;
         }
 
-        private static int controlWidth(Font font, BubbleControls controls, BubbleControl control) {
+        private static int controlWidth(Font font, BubbleControls controls, BubbleControl control,float fontScale) {
             BubbleControlStyle.State state = controls.style(control.style()).normal();
-            int textWidth = Math.round(font.width(controlComponent(control.text(), state)) * state.scale());
+            int textWidth = Math.round(font.width(controlComponent(control.text(), state)) * (state.scale()*fontScale));
             int automatic = Math.max(40, textWidth + state.padding() * 2);
             return control.width() > 0 ? control.width() : automatic;
         }
 
-        private static int controlHeight(BubbleControls controls, BubbleControl control) {
+        private static int controlHeight(BubbleControls controls, BubbleControl control,float fontScale) {
             BubbleControlStyle.State state = controls.style(control.style()).normal();
             int automatic = Math.max(BubbleControl.DEFAULT_HEIGHT,
-                    Math.round(9.0F * state.scale()) + state.padding() * 2);
+                    Math.round(9.0F * (state.scale()*fontScale)) + state.padding() * 2);
             return control.height() > 0 ? control.height() : automatic;
         }
 
-        private static List<TextLine> layoutText(Font font, BubbleSpec spec, int contentWidth) {
+        private static List<TextLine> layoutText(Font font, BubbleSpec spec, int contentWidth,float fontScale,SightplaneSkin.Adapter skin) {
             List<TextLine> lines = new ArrayList<>();
             TextLine current = new TextLine();
             for (BubbleSpec.TextPart part : spec.textParts()) {
                 String[] explicitLines = part.text().split("\\R", -1);
                 for (int index = 0; index < explicitLines.length; index++) {
                     String value = explicitLines[index];
-                    current = appendWrapped(font, current, part, value, contentWidth, lines);
+                    current = appendWrapped(font, current, part, value, contentWidth, lines,fontScale,skin);
                     if (index < explicitLines.length - 1) {
                         lines.add(current);
                         current = new TextLine();
@@ -1120,17 +1174,17 @@ public final class BubbleOverlay {
                 BubbleSpec.TextPart part,
                 String value,
                 int contentWidth,
-                List<TextLine> lines) {
+                List<TextLine> lines,float fontScale,SightplaneSkin.Adapter skin) {
             int offset = 0;
             while (offset < value.length()) {
-                int available = contentWidth - current.width(font);
+                int available = contentWidth - current.width();
                 if (available <= 0 && !current.runs().isEmpty()) {
                     lines.add(current);
                     current = new TextLine();
                     available = contentWidth;
                 }
 
-                int fit = fittingLength(font, value, offset, available, part);
+                int fit = fittingLength(font, value, offset, available, part,fontScale,skin);
                 if (fit <= 0) {
                     if (!current.runs().isEmpty()) {
                         lines.add(current);
@@ -1140,6 +1194,13 @@ public final class BubbleOverlay {
                     fit = 1;
                 }
                 int end = Math.min(value.length(), offset + fit);
+                if (skin!=null && end<value.length() && Character.isLowSurrogate(value.charAt(end))
+                        && end>offset && Character.isHighSurrogate(value.charAt(end-1))) {
+                    if (end-offset==1 && !current.runs().isEmpty()) {
+                        lines.add(current);current=new TextLine();continue;
+                    }
+                    end=end-offset==1?end+1:end-1;
+                }
                 if (end < value.length()) {
                     int space = value.lastIndexOf(' ', end - 1);
                     if (space > offset) {
@@ -1148,7 +1209,14 @@ public final class BubbleOverlay {
                 }
                 String chunk = value.substring(offset, end);
                 if (!chunk.isEmpty()) {
-                    current.runs().add(new TextRun(part, component(part, chunk)));
+                    Component component=component(part,chunk,skin);
+                    float inkScale=part.scale()*fontScale;
+                    current.add(new TextRun(part,component,inkScale,Math.round(font.width(component)*inkScale)));
+                }
+                if (skin!=null && end<value.length()) {
+                    // A fitted prefix is a complete visual line. Skipping whitespace and then
+                    // appending another word to that line used to merge neighboring words.
+                    lines.add(current); current=new TextLine();
                 }
                 offset = end;
                 while (offset < value.length() && value.charAt(offset) == ' ') {
@@ -1158,13 +1226,13 @@ public final class BubbleOverlay {
             return current;
         }
 
-        private static int fittingLength(Font font, String value, int start, int available, BubbleSpec.TextPart part) {
+        private static int fittingLength(Font font, String value, int start, int available, BubbleSpec.TextPart part,float fontScale,SightplaneSkin.Adapter skin) {
             int low = 0;
             int high = value.length() - start;
             while (low < high) {
                 int middle = (low + high + 1) / 2;
                 String candidate = value.substring(start, start + middle);
-                int width = Math.round(font.width(component(part, candidate)) * part.scale());
+                int width = Math.round(font.width(component(part, candidate,skin)) * (part.scale()*fontScale));
                 if (width <= available) {
                     low = middle;
                 } else {
@@ -1174,8 +1242,8 @@ public final class BubbleOverlay {
             return low;
         }
 
-        private static Component component(BubbleSpec.TextPart part, String text) {
-            Style style = Style.EMPTY.withColor(TextColor.fromRgb(part.color() & 0x00FFFFFF))
+        private static Component component(BubbleSpec.TextPart part, String text,SightplaneSkin.Adapter skin) {
+            Style style = Style.EMPTY.withColor(TextColor.fromRgb((skin==null?part.color():skin.ink(part.color())) & 0x00FFFFFF))
                     .withBold(part.bold())
                     .withItalic(part.italic())
                     .withUnderlined(part.underlined())
@@ -1205,22 +1273,19 @@ public final class BubbleOverlay {
             return runs;
         }
 
-        private int width(Font font) {
-            return runs.stream().mapToInt(run -> Math.round(font.width(run.component()) * run.part().scale())).sum();
+        private int width, height=9;
+        private void add(TextRun run) {
+            runs.add(run); width+=run.advance(); height=Math.max(height, Math.round(9.0f*run.scale()));
         }
-
-        private int height(Font font) {
-            return Math.max(9, runs.stream().mapToInt(run -> Math.round(9.0F * run.part().scale())).max().orElse(9));
-        }
+        int width(){return width;}
+        int height(){return height;}
     }
-
-    private record TextRun(BubbleSpec.TextPart part, Component component) {
-    }
+    private record TextRun(BubbleSpec.TextPart part, Component component,float scale,int advance) {}
 
     private record ControlSize(BubbleControl control, int width, int height) {
     }
 
-    private record ControlPlacement(BubbleControl control, int x, int y, int width, int height) {
+    private record ControlPlacement(BubbleControl control, int x, int y, int width, int height,Object bounds) {
         private boolean contains(double localX, double localY) {
             return localX >= x && localX < x + width && localY >= y && localY < y + height;
         }

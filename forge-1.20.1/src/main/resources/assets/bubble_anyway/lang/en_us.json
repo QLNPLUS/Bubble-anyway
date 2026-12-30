@@ -1,3 +1,5 @@
 {
-  "mod.bubble_anyway.name": "Bubble Anyway"
+  "mod.bubble_anyway.name": "Bubble Anyway",
+  "bubble_anyway.skin.auto": "Bubble skin: use Sightplane UI when available.",
+  "bubble_anyway.skin.original": "Bubble skin: original."
 }

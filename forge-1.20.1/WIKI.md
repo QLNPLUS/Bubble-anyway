@@ -828,3 +828,9 @@ assets/bubble_anyway/textures/gui/background.png
 - [新增功能服务端测试脚本](examples/kubejs/server_scripts/bubble_anyway_new_features_server.js)
 - [客户端 Toast 配置示例](examples/config/bubble_anyway/client.toml)
 - [English Wiki](WIKI_EN.md)
+
+## Sightplane 界面（可选）
+
+安装兼容的 Sightplane UI Library 后，标准气泡与标准按钮自动使用共享边框、字体与颜色；无需安装 Sightplane 主模组。自定义外观的气泡保留其美术资源。要恢复原样，将客户端配置 config/bubble_anyway/client.toml 中 [appearance] 下的 sightplaneUi 改为 false。未安装 UI 库时也可独立使用。
+
+也可使用客户端命令 /bubbleui sightplane false 立即切回原外观，或用 /bubbleui sightplane true 重新启用。选择会保存在客户端配置中。标准边距、按钮间隔跟随 UI 库密度。

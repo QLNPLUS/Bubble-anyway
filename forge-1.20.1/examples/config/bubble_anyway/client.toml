@@ -19,3 +19,7 @@ theme = "bubble_anyway:toast_recipe"
 enabled = true
 completionTheme = "bubble_anyway:toast_ftb_completion"
 rewardTheme = "bubble_anyway:toast_ftb_reward"
+
+[appearance]
+# Use the shared Sightplane UI skin when available. False restores the original bubbles.
+sightplaneUi = true
