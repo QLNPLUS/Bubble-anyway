@@ -10,6 +10,8 @@ public final class BubbleClientConfig {
     public static final ModConfigSpec SPEC;
 
     private static final ModConfigSpec.BooleanValue SIGHTPLANE_UI;
+    private static final ModConfigSpec.IntValue LINE_GAP;
+    private static final ModConfigSpec.BooleanValue BUSINESS_NOTICES;
     private static final ModConfigSpec.BooleanValue ENABLED;
     private static final ModConfigSpec.ConfigValue<String> FALLBACK;
     private static final ModConfigSpec.BooleanValue ADVANCEMENT_ENABLED;
@@ -57,6 +59,14 @@ public final class BubbleClientConfig {
         builder.push("appearance");
         SIGHTPLANE_UI=builder.comment("Legacy preference for optional Sightplane notification skin.").define("sightplaneUi",true);
         builder.pop();
+        builder.push("text");
+        LINE_GAP = builder.comment("Extra logical pixels between adjacent wrapped or explicit text lines.")
+                .defineInRange("lineGap", 3, 0, 12);
+        builder.pop();
+        builder.push("notices");
+        BUSINESS_NOTICES = builder.comment("Present explicitly marked gameplay feedback as bubbles. Disable for native messages.")
+                .define("enabled", true);
+        builder.pop();
         builder.push("debug");
         DIAGNOSTICS_ENABLED = builder.comment("Log one automatic client diagnostics report after joining a world.")
                 .define("diagnosticsEnabled", false);
@@ -75,52 +85,56 @@ public final class BubbleClientConfig {
 
     public static boolean sightplaneUi(){return SIGHTPLANE_UI.get();}
     public static void setSightplaneUi(boolean enabled){SIGHTPLANE_UI.set(enabled);SPEC.save();}
+    public static int lineGap() { return NativeBubbleConfigEditor.get("text.lineGap", LINE_GAP); }
+
+    public static boolean businessNotices() { return BUSINESS_NOTICES.get(); }
+
     public static boolean enabled() {
-        return ENABLED.get();
+        return NativeBubbleConfigEditor.get("toast.enabled", ENABLED);
     }
 
     public static boolean advancementEnabled() {
-        return enabled() && ADVANCEMENT_ENABLED.get();
+        return enabled() && NativeBubbleConfigEditor.get("toast.advancement.enabled", ADVANCEMENT_ENABLED);
     }
 
     public static boolean recipeEnabled() {
-        return enabled() && RECIPE_ENABLED.get();
+        return enabled() && NativeBubbleConfigEditor.get("toast.recipe.enabled", RECIPE_ENABLED);
     }
 
     public static boolean ftbQuestsEnabled() {
-        return enabled() && FTB_QUESTS_ENABLED.get();
+        return enabled() && NativeBubbleConfigEditor.get("toast.ftbQuests.enabled", FTB_QUESTS_ENABLED);
     }
 
     public static String fallback() {
-        String value = FALLBACK.get();
+        String value = NativeBubbleConfigEditor.get("toast.fallback", FALLBACK);
         return "IGNORE".equalsIgnoreCase(value) ? "IGNORE" : "ORIGINAL";
     }
 
     public static String advancementTheme(String frame) {
         return switch (frame.toUpperCase()) {
-            case "GOAL" -> ADVANCEMENT_GOAL_THEME.get();
-            case "CHALLENGE" -> ADVANCEMENT_CHALLENGE_THEME.get();
-            default -> ADVANCEMENT_TASK_THEME.get();
+            case "GOAL" -> NativeBubbleConfigEditor.get("toast.advancement.goalTheme", ADVANCEMENT_GOAL_THEME);
+            case "CHALLENGE" -> NativeBubbleConfigEditor.get("toast.advancement.challengeTheme", ADVANCEMENT_CHALLENGE_THEME);
+            default -> NativeBubbleConfigEditor.get("toast.advancement.taskTheme", ADVANCEMENT_TASK_THEME);
         };
     }
 
     public static String recipeTheme() {
-        return RECIPE_THEME.get();
+        return NativeBubbleConfigEditor.get("toast.recipe.theme", RECIPE_THEME);
     }
 
     public static String ftbCompletionTheme() {
-        return FTB_COMPLETION_THEME.get();
+        return NativeBubbleConfigEditor.get("toast.ftbQuests.completionTheme", FTB_COMPLETION_THEME);
     }
 
     public static String ftbRewardTheme() {
-        return FTB_REWARD_THEME.get();
+        return NativeBubbleConfigEditor.get("toast.ftbQuests.rewardTheme", FTB_REWARD_THEME);
     }
 
     public static boolean diagnosticsEnabled() {
-        return DIAGNOSTICS_ENABLED.get();
+        return NativeBubbleConfigEditor.get("debug.diagnosticsEnabled", DIAGNOSTICS_ENABLED);
     }
 
     public static boolean showDiagnosticBubble() {
-        return diagnosticsEnabled() && DIAGNOSTIC_TEST_BUBBLE.get();
+        return diagnosticsEnabled() && NativeBubbleConfigEditor.get("debug.showTestBubble", DIAGNOSTIC_TEST_BUBBLE);
     }
 }

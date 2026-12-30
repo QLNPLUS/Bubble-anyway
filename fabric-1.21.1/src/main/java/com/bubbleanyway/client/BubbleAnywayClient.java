@@ -11,6 +11,8 @@ import net.minecraft.client.render.RenderTickCounter;
 public final class BubbleAnywayClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
+        net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents.ALLOW_GAME.register((message, overlay) ->
+                !com.bubbleanyway.api.client.BusinessNotices.tryAcceptSystem(message, overlay));
         net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.AFTER_INIT.register((client,screen,width,height)->{
             net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents.allowMouseClick(screen).register((view,x,y,button)->
                     client.world==null||!BubbleOverlay.handleMouseClick(x,y,button,view.width,view.height,
@@ -39,6 +41,7 @@ public final class BubbleAnywayClient implements ClientModInitializer {
             }
         });
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            com.bubbleanyway.config.BubbleClientConfig.tick();
             BubbleOverlay.clientTick(client);
             BubbleDiagnostics.clientTick(client);
         });

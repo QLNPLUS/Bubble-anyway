@@ -15,11 +15,16 @@ import org.lwjgl.glfw.GLFW;
 
 @Mod(value = BubbleAnyway.MOD_ID, dist = Dist.CLIENT)
 public final class BubbleAnywayClient {
+    public static void gameplayNotice(net.neoforged.neoforge.client.event.ClientChatReceivedEvent.System event) {
+        if (com.bubbleanyway.api.client.BusinessNotices.tryAcceptSystem(event.getMessage(), event.isOverlay())) event.setCanceled(true);
+    }
+
     public BubbleAnywayClient(IEventBus modEventBus) {
         modEventBus.addListener((net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent event) ->
             event.registerReloadListener((net.minecraft.server.packs.resources.ResourceManagerReloadListener) manager -> BubbleOverlay.invalidateResources()));
         modEventBus.addListener((net.neoforged.fml.event.lifecycle.FMLClientSetupEvent event) -> event.enqueueWork(BubbleAppearance::init));
         NeoForge.EVENT_BUS.addListener(BubbleAnywayClient::registerCommands);
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, BubbleAnywayClient::gameplayNotice);
         NeoForge.EVENT_BUS.addListener(BubbleAnywayClient::replaceToast);
         NeoForge.EVENT_BUS.addListener(BubbleAnywayClient::renderHudLayerPost);
         NeoForge.EVENT_BUS.addListener(BubbleAnywayClient::renderScreenPre);

@@ -11,11 +11,31 @@ import net.fabricmc.loader.api.FabricLoader;
 
 /** Lightweight TOML-compatible client settings for Fabric toast integration. */
 public final class BubbleClientConfig {
+    private static Map<String, String> cached = Map.of();
+    private static int pollTicks;
+    private static boolean initialized;
     private static final Path FILE = FabricLoader.getInstance().getConfigDir()
             .resolve("bubble_anyway/client.toml");
 
     private BubbleClientConfig() {
     }
+
+    /** Unscaled extra gap between adjacent text lines; rendering never reads a file. */
+    public static int lineGap() {
+        try { return Math.max(0, Math.min(12, Integer.parseInt(value("text.lineGap", "3")))); }
+        catch (NumberFormatException ignored) { return 3; }
+    }
+
+    /** Cheap client-tick polling; share one snapshot across all toast/renderer getters. */
+    public static void tick() {
+        if (++pollTicks >= 20 || !initialized) {
+            pollTicks = 0;
+            initialized = true;
+            cached = read();
+        }
+    }
+
+    public static boolean businessNotices() { return bool("notices.enabled", true); }
 
     public static boolean enabled() {
         return bool("toast.enabled", true);
@@ -70,8 +90,8 @@ public final class BubbleClientConfig {
     }
 
     private static String value(String key, String fallback) {
-        Map<String, String> values = read();
-        return values.getOrDefault(key, fallback);
+        if (!initialized) tick();
+        return cached.getOrDefault(key, fallback);
     }
 
     private static Map<String, String> read() {
@@ -93,7 +113,8 @@ public final class BubbleClientConfig {
                 values.put(key, value);
             }
         } catch (IOException ignored) {
-            // Defaults remain active when the optional file cannot be read.
+            // Retain the last snapshot during a transient read failure.
+            return cached;
         }
         return values;
     }
@@ -105,6 +126,8 @@ public final class BubbleClientConfig {
         try {
             Files.createDirectories(FILE.getParent());
             Files.writeString(FILE, "# Bubble Anyway Fabric client settings\n"
+                    + "text.lineGap = 3\n"
+                    + "notices.enabled = true\n"
                     + "toast.enabled = true\n"
                     + "toast.fallback = \"ORIGINAL\"\n"
                     + "toast.advancement.enabled = true\n"

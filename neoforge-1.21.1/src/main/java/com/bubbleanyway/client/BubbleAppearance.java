@@ -1,6 +1,7 @@
 package com.bubbleanyway.client;
 
 import com.bubbleanyway.config.BubbleClientConfig;
+import com.bubbleanyway.config.NativeBubbleConfigEditor;
 import com.electronwill.nightconfig.toml.TomlParser;
 import com.mojang.logging.LogUtils;
 import net.neoforged.fml.ModList;
@@ -18,7 +19,7 @@ import java.util.function.Supplier;
 final class BubbleAppearance {
     static final String PREFIX="dev.sightplane.ui.config.";
     record Settings(boolean enabled, boolean blurEnabled, double blurStrength,
-                    double opacity, String tintColor) {
+                    double opacity, String tintColor, boolean businessNotices) {
         Settings {
             if (!Double.isFinite(blurStrength) || blurStrength<0 || blurStrength>3
                     || !Double.isFinite(opacity) || opacity<0 || opacity>1
@@ -27,7 +28,7 @@ final class BubbleAppearance {
         }
         int rgb(){return Integer.parseInt(tintColor.substring(1),16);}
     }
-    static final Settings DEFAULT=new Settings(true,true,2.0,.35,"#303030");
+    static final Settings DEFAULT=new Settings(true,true,2.0,.35,"#303030",true);
     private static Object store;
     private static MethodHandle poll,snapshot,set,accepted;
     private static Settings current=DEFAULT;
@@ -50,11 +51,12 @@ final class BubbleAppearance {
                     key.invoke(null,"blurEnabled",bool,(Function<Settings,Boolean>)Settings::blurEnabled,true),
                     key.invoke(null,"blurStrength",strength,(Function<Settings,Double>)Settings::blurStrength,2d),
                     key.invoke(null,"opacity",opacity,(Function<Settings,Double>)Settings::opacity,.35d),
-                    key.invoke(null,"tintColor",rgb,(Function<Settings,String>)Settings::tintColor,"#303030"));
+                    key.invoke(null,"tintColor",rgb,(Function<Settings,String>)Settings::tintColor,"#303030"),
+                    key.invoke(null,"businessNotices",bool,(Function<Settings,Boolean>)Settings::businessNotices,true));
             Object schema=schemaClass.getConstructor(java.util.Collection.class).newInstance(fields);
             // Never write over the old Forge-owned client.toml.
             String template="# Bubble Anyway notification appearance; font and density belong to Sightplane UI.\n"
-                    +"enabled = "+BubbleClientConfig.sightplaneUi()+"\nblurEnabled = true\nblurStrength = 2.0\nopacity = 0.35\ntintColor = \"#303030\"\n";
+                    +"enabled = "+BubbleClientConfig.sightplaneUi()+"\nblurEnabled = true\nblurStrength = 2.0\nopacity = 0.35\ntintColor = \"#303030\"\nbusinessNotices = "+BubbleClientConfig.businessNotices()+"\n";
             Path path=FMLPaths.CONFIGDIR.get().resolve("bubble_anyway/sightplane-appearance.toml");
             Object candidate=storeClass.getConstructor(Path.class,String.class,Function.class,schemaClass)
                     .newInstance(path,template,(Function<String,Settings>)BubbleAppearance::decode,schema);
@@ -69,6 +71,8 @@ final class BubbleAppearance {
                     .newInstance("bubble_anyway","configui.owner.bubble_anyway",(Supplier<Object>)()->candidate);
             registryClass.getMethod("register",entryClass).invoke(null,entry);
             store=candidate;
+            if (ModList.get().isLoaded("sightplane_config_ui"))
+                NativeBubbleConfigEditor.register();
             tick();
         }catch(ReflectiveOperationException|LinkageError|RuntimeException ex){
             LogUtils.getLogger().warn("Optional Sightplane appearance editor unavailable",ex);
@@ -76,12 +80,14 @@ final class BubbleAppearance {
     }
 
     static void tick() {
+        NativeBubbleConfigEditor.tick();
         if(store==null)return;
         try{Object ignored=(Object)poll.invokeExact(store);
             current=(Settings)(Object)snapshot.invokeExact(store);
         }catch(Throwable ex){checkFatal(ex);LogUtils.getLogger().warn("Keeping last accepted Bubble appearance",ex);}
     }
     static Settings settings(){return current;}
+    static boolean businessNotices(){return store==null?BubbleClientConfig.businessNotices():current.businessNotices();}
     static boolean enabled(){return store==null?BubbleClientConfig.sightplaneUi():current.enabled();}
     static boolean setEnabled(boolean enabled){
         if(store==null){BubbleClientConfig.setSightplaneUi(enabled);return true;}
@@ -95,7 +101,7 @@ final class BubbleAppearance {
         var map=new TomlParser().parse(input.startsWith("\uFEFF")?input.substring(1):input);
         return new Settings(bool(map.get("enabled"),true),bool(map.get("blurEnabled"),true),
                 number(map.get("blurStrength"),2.0),number(map.get("opacity"),.35),
-                map.get("tintColor")==null?"#303030":map.get("tintColor").toString());
+                map.get("tintColor")==null?"#303030":map.get("tintColor").toString(), bool(map.get("businessNotices"),BubbleClientConfig.businessNotices()));
     }
     private static boolean bool(Object x, boolean fallback){
         if(x==null)return fallback;if(x instanceof Boolean b)return b;throw new IllegalArgumentException("Expected boolean");

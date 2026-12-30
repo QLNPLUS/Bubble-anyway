@@ -1,3 +1,8 @@
+## 1.8.0
+
+- Opt-in mod gameplay messages can use client-localized, non-interactive notification bubbles. Ordinary chat and unsupported messages remain native.
+- Wrap localized and styled text using the actual font and width. Preserve explicit/blank lines; client line gap defaults to 3 (0–12).
+
 ## 1.7.0
 
 - Keep notification icons in the message body above all action rows, including wrapped rows.

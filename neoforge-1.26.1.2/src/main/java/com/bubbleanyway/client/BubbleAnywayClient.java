@@ -17,6 +17,10 @@ import org.slf4j.Logger;
 
 @Mod(value = BubbleAnyway.MOD_ID, dist = Dist.CLIENT)
 public final class BubbleAnywayClient {
+    public static void gameplayNotice(net.neoforged.neoforge.client.event.ClientChatReceivedEvent.System event) {
+        if (com.bubbleanyway.api.client.BusinessNotices.tryAcceptSystem(event.getMessage(), event.isOverlay())) event.setCanceled(true);
+    }
+
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final Identifier BUBBLE_LAYER_ID =
             Identifier.fromNamespaceAndPath(BubbleAnyway.MOD_ID, "bubble_overlay");
@@ -25,6 +29,7 @@ public final class BubbleAnywayClient {
         modEventBus.addListener((net.neoforged.neoforge.client.event.AddClientReloadListenersEvent event) ->
             event.addListener(BubbleAnyway.id("layout_cache"),(net.minecraft.server.packs.resources.ResourceManagerReloadListener) manager -> BubbleOverlay.invalidateResources()));
         modEventBus.addListener(BubbleAnywayClient::registerGuiLayers);
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, BubbleAnywayClient::gameplayNotice);
         NeoForge.EVENT_BUS.addListener(BubbleAnywayClient::replaceToast);
         NeoForge.EVENT_BUS.addListener(BubbleAnywayClient::renderScreenPre);
         NeoForge.EVENT_BUS.addListener(BubbleAnywayClient::renderScreenPost);

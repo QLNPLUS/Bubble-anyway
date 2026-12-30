@@ -15,6 +15,11 @@ import org.lwjgl.glfw.GLFW;
 
 @Mod.EventBusSubscriber(modid = BubbleAnyway.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
 public final class BubbleAnywayClient {
+    @net.minecraftforge.eventbus.api.SubscribeEvent(priority = net.minecraftforge.eventbus.api.EventPriority.LOWEST)
+    public static void gameplayNotice(net.minecraftforge.client.event.ClientChatReceivedEvent.System event) {
+        if (com.bubbleanyway.api.client.BusinessNotices.tryAcceptSystem(event.getMessage(), event.isOverlay())) event.setCanceled(true);
+    }
+
     private BubbleAnywayClient() {
     }
 

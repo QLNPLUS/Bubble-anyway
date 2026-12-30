@@ -9,6 +9,7 @@ import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.network.chat.Component;
 import net.neoforged.fml.ModList;
 
 /** A client-only, optional public-ABI adapter. No Sightplane classes are loaded on servers or
@@ -38,7 +39,12 @@ final class SightplaneSkin {
                 || tex.equals("bubble_anyway:textures/gui/background_modern.png");
     }
 
+    static void clearLabels() {
+        if (adapter != null) adapter.clearLabels();
+    }
     static final class Adapter {
+        private final MethodHandle measureLabel, paintLabel, closeLabels;
+        private boolean labelApiActive = true;
         final MethodHandle rect, edge, button, face, scale, generation, density, inset, gap;
         final int neutral, border, text;
         final BubbleGlass glass;
@@ -49,6 +55,14 @@ final class SightplaneSkin {
             Class<?> tokens = Class.forName(PKG+"UiTokens");
             Class<?> d=Class.forName(PKG+"UiDensity"), sp=Class.forName(PKG+"UiSpacing");
             var l = MethodHandles.publicLookup();
+            // Same public typography API used by UiButton itself. Labels are painted once,
+            // without inheriting a vanilla or authored drop-shadow in the styled surface.
+            Class<?> type=Class.forName(PKG+"UiTypography");
+            Object typography=type.getConstructor().newInstance();
+            measureLabel=l.unreflect(type.getMethod("measure",Component.class,int.class,int.class)).bindTo(typography);
+            paintLabel=l.unreflect(type.getMethod("draw",GuiGraphics.class,Component.class,int.class,int.class,
+                    int.class,int.class,int.class)).bindTo(typography);
+            closeLabels=l.unreflect(type.getMethod("close")).bindTo(typography);
             density=l.unreflect(d.getMethod("requested")).asType(MethodType.methodType(Object.class));
             inset=l.unreflect(d.getMethod("insetPx")).asType(MethodType.methodType(int.class,Object.class));
             gap=MethodHandles.filterReturnValue(l.unreflect(d.getMethod("spacing")),l.unreflect(sp.getMethod("controlRowGapPx")))
@@ -75,6 +89,27 @@ final class SightplaneSkin {
             }
             glass=surface;
 
+        }
+        int labelWidth(Component text,int cap,int limit) {
+            if (!labelApiActive) return -1;
+            try { return (int)measureLabel.invokeExact(text,cap,limit); }
+            catch (Throwable ex) { labelFailure(ex); return -1; }
+        }
+        boolean label(GuiGraphics g,Component text,int x,int y,int cap,int limit,int color) {
+            if (!labelApiActive) return false;
+            try { int ignored = (int)paintLabel.invokeExact(g,text,x,y,cap,limit,color); }
+            catch (Throwable ex) { labelFailure(ex); }
+            // A failure may happen after drawing: don't issue a second text pass in this frame.
+            return true;
+        }
+        void clearLabels() {
+            try { closeLabels.invokeExact(); }
+            catch (Throwable ex) { labelFailure(ex); }
+        }
+        private void labelFailure(Throwable ex) {
+            BubbleAppearance.checkFatal(ex);
+            if (labelApiActive) LogUtils.getLogger().warn("Shared button label unavailable; using native text without shadow",ex);
+            labelApiActive=false;
         }
         Object density() {try{return (Object)density.invokeExact();}catch(Throwable ex){disable(ex);return null;}}
         int metric(Object d,boolean panel) {

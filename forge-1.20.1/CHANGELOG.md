@@ -1,3 +1,10 @@
+## 1.8.0
+
+- Opt-in mod gameplay messages can use client-localized, non-interactive notification bubbles. Ordinary chat and unsupported messages remain native.
+- Wrap localized and styled text using the actual font and width. Preserve explicit/blank lines; client line gap defaults to 3 (0–12).
+- Standard Sightplane buttons use the shared label renderer and no drop shadow; standalone and custom button styling remains intact.
+- Sightplane Config Mod now exposes native client toast, theme, text spacing and diagnostic options alongside appearance settings.
+
 ## 1.7.0
 
 - Notification action rows fill their available inner width with equal peers and consistent gaps; narrow rows wrap and long labels are shortened within their actual hit boxes.

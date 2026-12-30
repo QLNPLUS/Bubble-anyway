@@ -9,6 +9,8 @@ public final class BubbleClientConfig {
     private static final String CONFIG_FILE = "bubble_anyway/client.toml";
     public static final ForgeConfigSpec SPEC;
 
+    private static final ForgeConfigSpec.IntValue LINE_GAP;
+    private static final ForgeConfigSpec.BooleanValue BUSINESS_NOTICES;
     private static final ForgeConfigSpec.BooleanValue ENABLED;
     private static final ForgeConfigSpec.ConfigValue<String> FALLBACK;
     private static final ForgeConfigSpec.BooleanValue ADVANCEMENT_ENABLED;
@@ -53,6 +55,14 @@ public final class BubbleClientConfig {
         builder.pop();
         builder.pop();
 
+        builder.push("text");
+        LINE_GAP = builder.comment("Extra logical pixels between adjacent wrapped or explicit text lines.")
+                .defineInRange("lineGap", 3, 0, 12);
+        builder.pop();
+        builder.push("notices");
+        BUSINESS_NOTICES = builder.comment("Present explicitly marked gameplay feedback as bubbles. Disable for native messages.")
+                .define("enabled", true);
+        builder.pop();
         builder.push("debug");
         DIAGNOSTICS_ENABLED = builder.comment("Log one automatic client diagnostics report after joining a world.")
                 .define("diagnosticsEnabled", false);
@@ -68,6 +78,10 @@ public final class BubbleClientConfig {
     public static void register() {
         ModLoadingContext.get().registerConfig(ModConfig.Type.CLIENT, SPEC, CONFIG_FILE);
     }
+
+    public static int lineGap() { return LINE_GAP.get(); }
+
+    public static boolean businessNotices() { return BUSINESS_NOTICES.get(); }
 
     public static boolean enabled() {
         return ENABLED.get();
