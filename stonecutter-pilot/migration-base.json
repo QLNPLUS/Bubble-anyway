@@ -1,0 +1,17 @@
+{
+  "sourceCommit": "34c2515a01ae93faa939109b257be1ca2119534e",
+  "sha256Utf8Lf": {
+    "fabric-1.20.1": {
+      "com/bubbleanyway/client/BubbleControlRows.java": "3ba16151ef46151779db22c994d5272fbb400cf573d309f0c341aa2f2b49e359",
+      "com/bubbleanyway/client/mixin/AdvancementToastAccessor.java": "42ebb38b006f5e245a9eaf1a0d86a75254e79045c363d179c5bed47a6f239703",
+      "com/bubbleanyway/data/BubbleControl.java": "e9b699b6df1109aff42bea912cbf81cc2267f1bd3602cd907d52a72387893e69",
+      "com/bubbleanyway/data/BubbleControlStyle.java": "759f6ebd4ae9e5074812cab722f0ca2f331aa240958ef90bbeec62d528beccbd"
+    },
+    "fabric-1.21.1": {
+      "com/bubbleanyway/client/BubbleControlRows.java": "3ba16151ef46151779db22c994d5272fbb400cf573d309f0c341aa2f2b49e359",
+      "com/bubbleanyway/client/mixin/AdvancementToastAccessor.java": "9d9a95c4b90e47a38dbea4c38df788c61115250a269aa2b101e286964a80e91a",
+      "com/bubbleanyway/data/BubbleControl.java": "e9b699b6df1109aff42bea912cbf81cc2267f1bd3602cd907d52a72387893e69",
+      "com/bubbleanyway/data/BubbleControlStyle.java": "759f6ebd4ae9e5074812cab722f0ca2f331aa240958ef90bbeec62d528beccbd"
+    }
+  }
+}
