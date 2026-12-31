@@ -1,0 +1,267 @@
+{
+  "repo": "QLNPLUS/Bubble-anyway",
+  "slug": "bubble-anyway",
+  "id": "bubble_anyway",
+  "project": 1687035,
+  "version": "1.8.0",
+  "source": "7c154cd0d1f4e81e865139e263be3764b19c30a4",
+  "assets": [
+    {
+      "name": "bubble-anyway-forge-1.19.2-1.8.0.jar",
+      "loader": "forge",
+      "mc": "1.19.2",
+      "java": 17,
+      "bytes": 178572,
+      "sha256": "1dd6b2d29399afcd0687370dba32e9d8c94417f0f137dd962a0603be43e977cb",
+      "relations": [],
+      "tags": [
+        {
+          "id": 9366,
+          "name": "1.19.2",
+          "typeId": 73407
+        },
+        {
+          "id": 7498,
+          "name": "Forge",
+          "typeId": 68441
+        },
+        {
+          "id": 8326,
+          "name": "Java 17",
+          "typeId": 2
+        },
+        {
+          "id": 9638,
+          "name": "Client",
+          "typeId": 75208
+        },
+        {
+          "id": 9639,
+          "name": "Server",
+          "typeId": 75208
+        }
+      ],
+      "changelog": "Bubble Anyway 1.8.0\n\n- Adds opt-in business notifications with Smart Clean and the QShop family on compatible versions. Other chat is unaffected.\n- Supports explicit newlines, word wrapping and configurable line spacing; interactive and oversized messages can fall back to native chat."
+    },
+    {
+      "name": "bubble-anyway-forge-1.20.1-1.8.0.jar",
+      "loader": "forge",
+      "mc": "1.20.1",
+      "java": 17,
+      "bytes": 212434,
+      "sha256": "61d1b049edc4b0e6f3482973158f88685242093e0bdc94e01e91499dab833f20",
+      "relations": [
+        {
+          "slug": "sightplane-ui-library",
+          "projectID": 1911170,
+          "type": "optionalDependency"
+        }
+      ],
+      "tags": [
+        {
+          "id": 9990,
+          "name": "1.20.1",
+          "typeId": 75125
+        },
+        {
+          "id": 7498,
+          "name": "Forge",
+          "typeId": 68441
+        },
+        {
+          "id": 8326,
+          "name": "Java 17",
+          "typeId": 2
+        },
+        {
+          "id": 9638,
+          "name": "Client",
+          "typeId": 75208
+        },
+        {
+          "id": 9639,
+          "name": "Server",
+          "typeId": 75208
+        }
+      ],
+      "changelog": "Bubble Anyway 1.8.0\n\n- Adds opt-in business notifications with Smart Clean and the QShop family on compatible versions. Other chat is unaffected.\n- Supports explicit newlines, word wrapping and configurable line spacing; interactive and oversized messages can fall back to native chat.\n- Client preferences are available in Sightplane Config Mod when installed. Themed buttons use consistent shadowless typography."
+    },
+    {
+      "name": "bubble-anyway-fabric-1.20.1-1.8.0.jar",
+      "loader": "fabric",
+      "mc": "1.20.1",
+      "java": 17,
+      "bytes": 176798,
+      "sha256": "d7b518c17b58294cd56c2f66c5c4bb2921a2dd5ba921d2feeee1066b07bac75f",
+      "relations": [
+        {
+          "slug": "fabric-api",
+          "projectID": 306612,
+          "type": "requiredDependency"
+        }
+      ],
+      "tags": [
+        {
+          "id": 9990,
+          "name": "1.20.1",
+          "typeId": 75125
+        },
+        {
+          "id": 7499,
+          "name": "Fabric",
+          "typeId": 68441
+        },
+        {
+          "id": 8326,
+          "name": "Java 17",
+          "typeId": 2
+        },
+        {
+          "id": 9638,
+          "name": "Client",
+          "typeId": 75208
+        },
+        {
+          "id": 9639,
+          "name": "Server",
+          "typeId": 75208
+        }
+      ],
+      "changelog": "Bubble Anyway 1.8.0\n\n- Adds opt-in business notifications with Smart Clean and the QShop family on compatible versions. Other chat is unaffected.\n- Supports explicit newlines, word wrapping and configurable line spacing; interactive and oversized messages can fall back to native chat."
+    },
+    {
+      "name": "bubble-anyway-fabric-1.21.1-1.8.0.jar",
+      "loader": "fabric",
+      "mc": "1.21.1",
+      "java": 21,
+      "bytes": 178459,
+      "sha256": "ce152537e80795a846914ff9d9d30d92146a85683636b11c8d3557c245cb3ca1",
+      "relations": [
+        {
+          "slug": "fabric-api",
+          "projectID": 306612,
+          "type": "requiredDependency"
+        }
+      ],
+      "tags": [
+        {
+          "id": 11779,
+          "name": "1.21.1",
+          "typeId": 77784
+        },
+        {
+          "id": 7499,
+          "name": "Fabric",
+          "typeId": 68441
+        },
+        {
+          "id": 11135,
+          "name": "Java 21",
+          "typeId": 2
+        },
+        {
+          "id": 9638,
+          "name": "Client",
+          "typeId": 75208
+        },
+        {
+          "id": 9639,
+          "name": "Server",
+          "typeId": 75208
+        }
+      ],
+      "changelog": "Bubble Anyway 1.8.0\n\n- Adds opt-in business notifications with Smart Clean and the QShop family on compatible versions. Other chat is unaffected.\n- Supports explicit newlines, word wrapping and configurable line spacing; interactive and oversized messages can fall back to native chat."
+    },
+    {
+      "name": "bubble-anyway-neoforge-1.21.1-1.8.0.jar",
+      "loader": "neoforge",
+      "mc": "1.21.1",
+      "java": 21,
+      "bytes": 214573,
+      "sha256": "5845fad799f67fefbfa5712574b448f0a9dbb521ffbfd4c4b9b2ebe87441515c",
+      "relations": [
+        {
+          "slug": "kubejs",
+          "projectID": 238086,
+          "type": "optionalDependency"
+        },
+        {
+          "slug": "sightplane-ui-library",
+          "projectID": 1911170,
+          "type": "optionalDependency"
+        }
+      ],
+      "tags": [
+        {
+          "id": 11779,
+          "name": "1.21.1",
+          "typeId": 77784
+        },
+        {
+          "id": 10150,
+          "name": "NeoForge",
+          "typeId": 68441
+        },
+        {
+          "id": 11135,
+          "name": "Java 21",
+          "typeId": 2
+        },
+        {
+          "id": 9638,
+          "name": "Client",
+          "typeId": 75208
+        },
+        {
+          "id": 9639,
+          "name": "Server",
+          "typeId": 75208
+        }
+      ],
+      "changelog": "Bubble Anyway 1.8.0\n\n- Adds opt-in business notifications with Smart Clean and the QShop family on compatible versions. Other chat is unaffected.\n- Supports explicit newlines, word wrapping and configurable line spacing; interactive and oversized messages can fall back to native chat.\n- Client preferences are available in Sightplane Config Mod when installed. Themed buttons use consistent shadowless typography."
+    },
+    {
+      "name": "bubble-anyway-neoforge-26.1.2-1.8.0.jar",
+      "loader": "neoforge",
+      "mc": "26.1.2",
+      "java": 25,
+      "bytes": 184773,
+      "sha256": "ff68f851a1c8b4282de33d141a1e6fc7168a41846bf0889abc15083cf4cc8dcf",
+      "relations": [
+        {
+          "slug": "kubejs",
+          "projectID": 238086,
+          "type": "optionalDependency"
+        }
+      ],
+      "tags": [
+        {
+          "id": 16082,
+          "name": "26.1.2",
+          "typeId": 83806
+        },
+        {
+          "id": 10150,
+          "name": "NeoForge",
+          "typeId": 68441
+        },
+        {
+          "id": 14454,
+          "name": "Java 25",
+          "typeId": 2
+        },
+        {
+          "id": 9638,
+          "name": "Client",
+          "typeId": 75208
+        },
+        {
+          "id": 9639,
+          "name": "Server",
+          "typeId": 75208
+        }
+      ],
+      "changelog": "Bubble Anyway 1.8.0\n\n- Adds opt-in business notifications with Smart Clean and the QShop family on compatible versions. Other chat is unaffected.\n- Supports explicit newlines, word wrapping and configurable line spacing; interactive and oversized messages can fall back to native chat."
+    }
+  ]
+}
