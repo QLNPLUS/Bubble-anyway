@@ -526,9 +526,19 @@ public final class BubbleOverlay {
             if (icon.type() == BubbleSpec.IconType.ITEM) {
                 float iconScale = layout.iconSize / 16.0F;
                 graphics.pose().scale(iconScale, iconScale, 1.0F);
-                // GuiGraphics.renderItem normally adds z=150. Use its GUI offset overload so
-                // an icon cannot jump above the next bubble's background.
-                graphics.renderItem(icon.itemStack(), 0, 0, 0, -150);
+                // A themed fill writes depth at the bubble's base plane. Put the ENTIRE
+                // item model in front of it, but behind the next bubble's 1-unit layer.
+                // Modify the position matrix only: preserve the model's normal matrix
+                // and therefore vanilla GUI lighting. Native texture surfaces stay unchanged.
+                if (painted) {
+                    graphics.pose().last().pose().translate(0.0F, 0.0F, BubbleItemDepth.PRE_ITEM_Z)
+                            .scale(1.0F, 1.0F, BubbleItemDepth.SCALE);
+                    // Both flat and 3D models get the normal +150 GUI translation;
+                    // Minecraft applies the extra Z argument to 3D models only.
+                    graphics.renderItem(icon.itemStack(), 0, 0, 0, 0);
+                } else {
+                    graphics.renderItem(icon.itemStack(), 0, 0, 0, BubbleItemDepth.CANCEL_GUI_ITEM_Z);
+                }
             } else if (icon.type() == BubbleSpec.IconType.TEXTURE) {
                 int iconWidth = icon.textureSize().width();
                 int iconHeight = icon.textureSize().height();
