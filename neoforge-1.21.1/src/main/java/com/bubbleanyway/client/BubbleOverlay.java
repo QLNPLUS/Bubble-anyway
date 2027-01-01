@@ -672,9 +672,9 @@ public final class BubbleOverlay {
         return new double[]{minecraft.mouseHandler.xpos() * scaleX, minecraft.mouseHandler.ypos() * scaleY};
     }
 
-    private static Component controlComponent(String text, BubbleControlStyle.State state) {
+    private static Component controlComponent(String text, BubbleControlStyle.State state, boolean themed) {
         Style style = Style.EMPTY.withColor(TextColor.fromRgb(state.textColor() & 0x00FFFFFF))
-                .withBold(state.bold()).withItalic(state.italic()).withUnderlined(state.underlined())
+                .withBold(BubbleTextFlow.drawBold(themed, state.bold())).withItalic(state.italic()).withUnderlined(state.underlined())
                 .withStrikethrough(state.strikethrough()).withObfuscated(state.obfuscated());
         return Component.literal(text == null ? "" : text).withStyle(style);
     }
@@ -1078,7 +1078,7 @@ public final class BubbleOverlay {
                     : Math.max(1, maxWidth - padding * 2 - iconWidth);
             List<TextLine> lines = layoutText(font, spec, contentWidth,fontScale,skin);
             int measuredWidth = lines.stream().mapToInt(TextLine::width).max().orElse(0);
-            int controlsWidth = controlsWidth(font, spec, maxWidth,fontScale,gap);
+            int controlsWidth = controlsWidth(font, spec, maxWidth,fontScale,gap,skin != null);
             int width = spec.width() > 0
                     ? spec.width()
                     : Math.max(autoWidth(measuredWidth, padding, iconWidth, maxWidth, spec.scale()),
@@ -1096,18 +1096,18 @@ public final class BubbleOverlay {
                     bodyHeight, textStartX, textAreaWidth, controls,padding,fontScale,skin);
         }
 
-        private static int controlsWidth(Font font, BubbleSpec spec, int maxWidth,float fontScale,int gap) {
+        private static int controlsWidth(Font font, BubbleSpec spec, int maxWidth,float fontScale,int gap,boolean themed) {
             if (spec.controls().isEmpty()) return 0;
             int width = 0;
             if (spec.controls().layout() == BubbleControls.Layout.VERTICAL) {
                 for (BubbleControl control : spec.controls().items()) {
-                    width = Math.max(width, controlWidth(font, spec.controls(), control,fontScale));
+                    width = Math.max(width, controlWidth(font, spec.controls(), control,fontScale,themed));
                 }
                 return width;
             }
             for (int index = 0; index < spec.controls().items().size(); index++) {
                 if (index > 0) width += gap;
-                width += controlWidth(font, spec.controls(), spec.controls().items().get(index),fontScale);
+                width += controlWidth(font, spec.controls(), spec.controls().items().get(index),fontScale,themed);
             }
             return Math.min(maxWidth, width);
         }
@@ -1139,9 +1139,9 @@ public final class BubbleOverlay {
             return result;
         }
 
-        private static int controlWidth(Font font, BubbleControls controls, BubbleControl control,float fontScale) {
+        private static int controlWidth(Font font, BubbleControls controls, BubbleControl control,float fontScale,boolean themed) {
             BubbleControlStyle.State state = controls.style(control.style()).normal();
-            int textWidth = Math.round(font.width(controlComponent(control.text(), state)) * (state.scale()*fontScale));
+            int textWidth = Math.round(font.width(controlComponent(control.text(), state,themed)) * (state.scale()*fontScale));
             int automatic = Math.max(40, textWidth + state.padding() * 2);
             return control.width() > 0 ? control.width() : automatic;
         }
@@ -1188,7 +1188,7 @@ public final class BubbleOverlay {
 
         private static Component component(BubbleSpec.TextPart part, String text,SightplaneSkin.Adapter skin) {
             Style style = Style.EMPTY.withColor(TextColor.fromRgb((skin==null?part.color():skin.ink(part.color())) & 0x00FFFFFF))
-                    .withBold(part.bold())
+                    .withBold(BubbleTextFlow.drawBold(skin != null, part.bold()))
                     .withItalic(part.italic())
                     .withUnderlined(part.underlined())
                     .withStrikethrough(part.strikethrough())
@@ -1237,19 +1237,19 @@ public final class BubbleOverlay {
             int cap=Math.max(1,Math.round(font.lineHeight*scale));
             boolean shadow = BubbleTextFlow.drawShadow(skin != null, state.shadow());
             int limit=Math.max(0,width-2*state.padding()-(shadow?1:0));
-            Component label=controlComponent(text,state);
+            Component label=controlComponent(text,state,skin != null);
             if(Math.ceil(font.width(label)*scale)>limit){
-                Component dots=controlComponent("…",state);
-                if(Math.ceil(font.width(dots)*scale)>limit)label=controlComponent("",state);
+                Component dots=controlComponent("…",state,skin != null);
+                if(Math.ceil(font.width(dots)*scale)>limit)label=controlComponent("",state,skin != null);
                 else{
                     int low=0,high=count;
                     while(low<high){
                         int mid=(low+high+1)/2;
                         String v=text.substring(0,text.offsetByCodePoints(0,mid))+"…";
-                        if(Math.ceil(font.width(controlComponent(v,state))*scale)<=limit)low=mid;
+                        if(Math.ceil(font.width(controlComponent(v,state,skin != null))*scale)<=limit)low=mid;
                         else high=mid-1;
                     }
-                    label=controlComponent(text.substring(0,text.offsetByCodePoints(0,low))+"…",state);
+                    label=controlComponent(text.substring(0,text.offsetByCodePoints(0,low))+"…",state,skin != null);
                 }
             }
             labels[mode.ordinal()]=new ControlLabel(label,Math.round(font.width(label)*scale),

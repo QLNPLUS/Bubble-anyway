@@ -32,6 +32,8 @@ final class TextFlowCheck {
         check(lines(List.of(new Span("alpha\u2028beta\u0085gamma",1)),100).equals(List.of("alpha","beta","gamma")));
         check(lines(List.of(new Span("one\\ntwo",1)),100).equals(List.of("one\\ntwo")));
         for (boolean requested : new boolean[]{true,false}) {
+            check(!BubbleTextFlow.drawBold(true,requested));
+            check(BubbleTextFlow.drawBold(false,requested)==requested);
             check(!BubbleTextFlow.drawShadow(true,requested));
             check(BubbleTextFlow.drawShadow(false,requested)==requested);
             for (boolean underline : new boolean[]{true,false}) {

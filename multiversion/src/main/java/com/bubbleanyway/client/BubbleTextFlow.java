@@ -22,6 +22,12 @@ final class BubbleTextFlow {
         return !sightplaneSurface && requested;
     }
 
+    // Vanilla bold draws a second offset glyph. Keep authors' emphasis off the
+    // Sightplane surface only, before both width measurement and drawing.
+    static boolean drawBold(boolean sightplaneSurface, boolean requested) {
+        return !sightplaneSurface && requested;
+    }
+
     static <P> List<List<Piece<P>>> wrap(List<P> parts, Function<P, String> textOf,
                                         ToIntBiFunction<P, String> measure, int maxWidth) {
         var text = new StringBuilder();
