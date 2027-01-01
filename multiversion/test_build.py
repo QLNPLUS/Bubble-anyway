@@ -43,6 +43,20 @@ class BuildContract(unittest.TestCase):
             self.assertFalse(r['contentParity']);self.assertEqual(r['changed'],['Test.class'])
             self.assertEqual(r['removed'],['lang.json'])
             with self.assertRaises(ValueError):build.compare(a,a,'forge')
+    def test_sightplane_shadow_wiring(self):
+        # The themed loaders have separate native draw calls; a shared policy test alone
+        # would not catch either calling drawString(..., part.shadow()) directly again.
+        for node in ("forge-1.20.1", "neoforge-1.21.1"):
+            with self.subTest(node=node):
+                src=(build.ROOT/node/build.JAVA/"com/bubbleanyway/client/BubbleOverlay.java").read_text("utf8")
+                self.assertIn("BubbleTextFlow.drawShadow(skin != null, part.shadow())",src)
+                self.assertIn("new TextRun(part, value, scale, advance, shadow)",src)
+                self.assertIn("shadow || part.underlined()",src)
+                self.assertIn("withAlpha(run.part().color(), alpha), run.shadow())",src)
+                self.assertIn("BubbleTextFlow.drawShadow(skin != null, state.shadow())",src)
+                self.assertIn("withAlpha(state.textColor(), alpha), cachedLabel.shadow())",src)
+                self.assertNotIn("!painted && state.shadow()",src)
+
     def test_generated_scope_and_adapter_drift_fail_closed(self):
         node='fabric-1.20.1'
         with TemporaryDirectory() as tmp:
