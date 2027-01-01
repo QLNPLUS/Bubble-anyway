@@ -1,3 +1,7 @@
+## 1.8.3
+
+- Keep the whole 3D item inside its notification depth layer on Sightplane surfaces; render complete blocks and thin models while preserving native item size, lighting, and the original standalone bubble style.
+
 ## 1.8.2
 
 - Use regular-weight glyphs for recipe titles, rich text and controls on Sightplane surfaces. Native bubble themes keep their authored bold and shadow, and colors are unchanged.
