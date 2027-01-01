@@ -31,6 +31,15 @@ final class TextFlowCheck {
         check(lines(List.of(new Span("🙂🙂🙂",1)),1).equals(List.of("🙂","🙂","🙂")));
         check(lines(List.of(new Span("alpha\u2028beta\u0085gamma",1)),100).equals(List.of("alpha","beta","gamma")));
         check(lines(List.of(new Span("one\\ntwo",1)),100).equals(List.of("one\\ntwo")));
+        for (boolean requested : new boolean[]{true,false}) {
+            check(!BubbleTextFlow.drawShadow(true,requested));
+            check(BubbleTextFlow.drawShadow(false,requested)==requested);
+            for (boolean underline : new boolean[]{true,false}) {
+                int themed = BubbleTextFlow.inkHeight(9,1f,
+                        BubbleTextFlow.drawShadow(true,requested) || underline);
+                check(themed==9+(underline?1:0));
+            }
+        }
         Random r=new Random(31);
         String[] words={"收","集","物","品","🙂","x","10%"," "," ","AB","  "};
         for(int n=0;n<12000;n++){

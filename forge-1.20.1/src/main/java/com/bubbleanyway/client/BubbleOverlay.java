@@ -564,7 +564,7 @@ public final class BubbleOverlay {
                 graphics.pose().translate(runX, textY, 0.0F);
                 graphics.pose().scale(run.scale(), run.scale(), 1.0F);
                 graphics.drawString(font, run.component(), 0, 0,
-                        withAlpha(run.part().color(), alpha), run.part().shadow());
+                        withAlpha(run.part().color(), alpha), run.shadow());
                 graphics.pose().popPose();
                 runX += run.advance();
             }
@@ -656,7 +656,7 @@ public final class BubbleOverlay {
             graphics.pose().pushPose();
             graphics.pose().translate(labelX, labelY, 0.0F);
             graphics.pose().scale(labelScale, labelScale, 1.0F);
-            graphics.drawString(font, label, 0, 0, withAlpha(state.textColor(), alpha), !painted && state.shadow());
+            graphics.drawString(font, label, 0, 0, withAlpha(state.textColor(), alpha), cachedLabel.shadow());
             graphics.pose().popPose();
         }
     }
@@ -1211,10 +1211,11 @@ public final class BubbleOverlay {
                     // Only an indivisible glyph wider than the entire column can reach this limit.
                     if (nativeWidth*scale > contentWidth) scale = contentWidth/(float)nativeWidth;
                     int advance = (int)Math.ceil(nativeWidth*scale);
-                    line.runs.add(new TextRun(part, value, scale, advance));
+                    boolean shadow = BubbleTextFlow.drawShadow(skin != null, part.shadow());
+                    line.runs.add(new TextRun(part, value, scale, advance, shadow));
                     line.width += advance;
                     line.height = Math.max(line.height, BubbleTextFlow.inkHeight(nativeHeight, scale,
-                            part.shadow() || part.underlined()));
+                            shadow || part.underlined()));
                     largestScale = Math.max(largestScale, scale);
                 }
                 if (i+1 < wrapped.size()) line.height += BubbleTextFlow.gap(cachedLineGap, spec.lineSpacing(), largestScale);
@@ -1254,13 +1255,13 @@ public final class BubbleOverlay {
         private int width() { return width; }
         private int height() { return height; }
     }
-    private record TextRun(BubbleSpec.TextPart part, Component component, float scale, int advance) {}
+    private record TextRun(BubbleSpec.TextPart part, Component component, float scale, int advance, boolean shadow) {}
 
     private record ControlSize(BubbleControl control, int width, int height) {
     }
 
 
-    private record ControlLabel(Component component,int width,int height,float scale,int cap,int limit,int sharedWidth) {}
+    private record ControlLabel(Component component,int width,int height,float scale,int cap,int limit,int sharedWidth,boolean shadow) {}
     private static ControlLabel[] labels(Font font,BubbleControls controls,BubbleControl control,int width,float fontScale,SightplaneSkin.Adapter skin) {
         var modes=BubbleControlStyle.InteractionState.values();
         var labels=new ControlLabel[modes.length];
@@ -1272,7 +1273,8 @@ public final class BubbleOverlay {
             float scale=state.scale()*fontScale;
             boolean theme = skin != null && themeControl(state);
             int cap=Math.max(1,Math.round(font.lineHeight*scale));
-            int limit=Math.max(0,width-2*state.padding()-(!theme && state.shadow()?1:0));
+            boolean shadow = BubbleTextFlow.drawShadow(skin != null, state.shadow());
+            int limit=Math.max(0,width-2*state.padding()-(shadow?1:0));
             Component label=controlComponent(text,state);
             if(Math.ceil(font.width(label)*scale)>limit){
                 Component dots=controlComponent("…",state);
@@ -1289,7 +1291,7 @@ public final class BubbleOverlay {
                 }
             }
             labels[mode.ordinal()]=new ControlLabel(label,Math.round(font.width(label)*scale),
-                    Math.max(9,Math.round(9f*scale)),scale,cap,limit,theme?skin.labelWidth(label,cap,limit):-1);
+                    Math.max(9,Math.round(9f*scale)),scale,cap,limit,theme?skin.labelWidth(label,cap,limit):-1,shadow);
         }
         return labels;
     }

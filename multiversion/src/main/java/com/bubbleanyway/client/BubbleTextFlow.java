@@ -16,6 +16,12 @@ final class BubbleTextFlow {
     private record Span<P>(P part, int start, int end) {}
     private BubbleTextFlow() {}
 
+    // Sightplane owns typography for the entire surface, including custom controls.
+    // Native bubbles keep their authored drop-shadow preference.
+    static boolean drawShadow(boolean sightplaneSurface, boolean requested) {
+        return !sightplaneSurface && requested;
+    }
+
     static <P> List<List<Piece<P>>> wrap(List<P> parts, Function<P, String> textOf,
                                         ToIntBiFunction<P, String> measure, int maxWidth) {
         var text = new StringBuilder();
