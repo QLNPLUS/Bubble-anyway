@@ -1,3 +1,7 @@
+## 1.8.2
+
+- Use regular-weight glyphs for recipe titles, rich text and controls on Sightplane surfaces. Native bubble themes keep their authored bold and shadow, and colors are unchanged.
+
 ## 1.8.0
 
 - Opt-in mod gameplay messages can use client-localized, non-interactive notification bubbles. Ordinary chat and unsupported messages remain native.
