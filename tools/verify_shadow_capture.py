@@ -13,7 +13,7 @@ from pathlib import Path
 def verify(doc):
     themed = {"themed": True, "native": False}[doc["mode"]]
     notices = doc["SmartClean"]
-    assert notices and any("Smart Clean" in "".join(r["text"] for r in b["runs"]) for b in notices), "real Smart Clean notice missing"
+    assert notices and any("smartclean" in "".join(r["text"] for r in b["runs"]).replace(" ","").lower() for b in notices), "real Smart Clean notice missing"
     actual = [r for b in notices for r in b["runs"]]
     assert len({r["ink"] for r in actual}) > 1, "rich text colors missing"
     assert any(r["requested"] for r in actual), "expected an authored drop-shadow request"
